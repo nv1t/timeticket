@@ -1,27 +1,26 @@
-<div id="projects-section">
+<div id="projects-section"
+     hx-get="{{ url_for('manage.projects_fragment') }}"
+     hx-trigger="catalog-changed from:body" hx-swap="outerHTML">
   <ul class="catalog">
     {% for p in projects %}
     <li class="catalog-row">
       <form class="catalog-edit"
-            hx-post="{{ url_for('manage.update_project', project_id=p.id) }}"
-            hx-target="#projects-section" hx-swap="outerHTML">
+            hx-post="{{ url_for('manage.update_project', project_id=p.id) }}" hx-swap="none">
         <input type="color" name="color" value="{{ p.color }}" title="Color">
         <input type="text" name="name" value="{{ p.name }}" aria-label="Project name">
-        <span class="muted catalog-count">{{ p.tasks | length }}</span>
+        <span class="muted catalog-count">{{ p.tasks | rejectattr('archived') | list | length }}</span>
         <button class="link" type="submit" title="Save">💾</button>
       </form>
-      <button class="link danger-text" title="Delete"
-              hx-post="{{ url_for('manage.delete_project', project_id=p.id) }}"
-              hx-target="#projects-section" hx-swap="outerHTML"
-              hx-confirm="Delete project “{{ p.name }}”? Its tasks are kept but lose the project.">🗑</button>
+      <button class="link" title="Archive project and its tasks"
+              hx-post="{{ url_for('manage.archive_project', project_id=p.id) }}" hx-swap="none"
+              hx-confirm="Archive “{{ p.name }}” and all of its tasks?">📦</button>
     </li>
     {% else %}
     <li class="muted empty-hint">No projects yet.</li>
     {% endfor %}
   </ul>
   <form class="catalog-add"
-        hx-post="{{ url_for('manage.create_project') }}"
-        hx-target="#projects-section" hx-swap="outerHTML"
+        hx-post="{{ url_for('manage.create_project') }}" hx-swap="none"
         hx-on::after-request="this.reset(); this.querySelector('input[name=color]').value='#4f46e5';">
     <input type="color" name="color" value="#4f46e5" title="Color">
     <input type="text" name="name" placeholder="New project…" required>

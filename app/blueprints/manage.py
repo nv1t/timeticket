@@ -22,7 +22,7 @@ EXAMPLE_TEMPLATE = """\
 
 
 def _projects():
-    return Project.query.order_by(Project.name).all()
+    return Project.query.filter_by(archived=False).order_by(Project.name).all()
 
 
 def _tags():
@@ -45,14 +45,48 @@ def _templates_section():
     return render_template("partials/manage_templates.html", templates=_templates())
 
 
-@bp.get("/")
-def index():
+def _archived_section():
+    from ..models import Task
+
     return render_template(
-        "manage.html", projects=_projects(), tags=_tags(), templates=_templates()
+        "partials/manage_archived.html",
+        archived_projects=Project.query.filter_by(archived=True).order_by(Project.name).all(),
+        archived_tasks=Task.query.filter_by(archived=True).order_by(Task.id.desc()).all(),
     )
 
 
+@bp.get("/")
+def index():
+    from ..models import Task
+
+    return render_template(
+        "manage.html",
+        projects=_projects(),
+        tags=_tags(),
+        templates=_templates(),
+        archived_projects=Project.query.filter_by(archived=True).order_by(Project.name).all(),
+        archived_tasks=Task.query.filter_by(archived=True).order_by(Task.id.desc()).all(),
+    )
+
+
+def _catalog_changed():
+    """Refresh the active + archived project lists (they live in two places)."""
+    resp = make_response("", 204)
+    resp.headers["HX-Trigger"] = "catalog-changed"
+    return resp
+
+
 # ------------------------------------------------------------------ projects
+
+@bp.get("/projects")
+def projects_fragment():
+    return _projects_section()
+
+
+@bp.get("/archived")
+def archived_fragment():
+    return _archived_section()
+
 
 @bp.post("/projects")
 def create_project():
@@ -60,7 +94,7 @@ def create_project():
     if name and not Project.query.filter(db.func.lower(Project.name) == name.lower()).first():
         db.session.add(Project(name=name, color=request.form.get("color") or "#4f46e5"))
         db.session.commit()
-    return _projects_section()
+    return _catalog_changed()
 
 
 @bp.post("/projects/<int:project_id>")
@@ -72,17 +106,38 @@ def update_project(project_id: int):
     if request.form.get("color"):
         proj.color = request.form["color"]
     db.session.commit()
-    return _projects_section()
+    return _catalog_changed()
 
 
-@bp.post("/projects/<int:project_id>/delete")
-def delete_project(project_id: int):
+@bp.post("/projects/<int:project_id>/archive")
+def archive_project(project_id: int):
+    """Projects are archived, never deleted — and all their tasks go with them."""
     proj = db.session.get(Project, project_id) or abort(404)
-    for task in proj.tasks:  # keep the tasks, just unlink the project
-        task.project_id = None
-    db.session.delete(proj)
+    proj.archived = True
+    for task in proj.tasks:
+        task.archived = True
     db.session.commit()
-    return _projects_section()
+    return _catalog_changed()
+
+
+@bp.post("/projects/<int:project_id>/unarchive")
+def unarchive_project(project_id: int):
+    proj = db.session.get(Project, project_id) or abort(404)
+    proj.archived = False
+    for task in proj.tasks:  # restore the tasks that were archived with it
+        task.archived = False
+    db.session.commit()
+    return _catalog_changed()
+
+
+@bp.post("/tasks/<int:task_id>/unarchive")
+def unarchive_task(task_id: int):
+    from ..models import Task
+
+    task = db.session.get(Task, task_id) or abort(404)
+    task.archived = False
+    db.session.commit()
+    return _catalog_changed()
 
 
 # ---------------------------------------------------------------------- tags

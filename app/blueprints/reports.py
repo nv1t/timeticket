@@ -26,10 +26,24 @@ def _range_for(period: str) -> tuple[date, date]:
     return today - timedelta(days=today.weekday()), today
 
 
-def _gather(period: str) -> dict:
-    if period not in {"day", "week", "month"}:
-        period = "week"
-    start, end = _range_for(period)
+def _parse_iso(val: str | None) -> date | None:
+    if not val:
+        return None
+    try:
+        return date.fromisoformat(val)
+    except ValueError:
+        return None
+
+
+def _gather(period: str, custom_from: str | None = None, custom_to: str | None = None) -> dict:
+    cf, ct = _parse_iso(custom_from), _parse_iso(custom_to)
+    if cf and ct:
+        period = "custom"
+        start, end = (cf, ct) if cf <= ct else (ct, cf)
+    else:
+        if period not in {"day", "week", "month"}:
+            period = "week"
+        start, end = _range_for(period)
     today = date.today()
     start_dt = datetime.combine(start, datetime.min.time())
     end_dt = datetime.combine(end, datetime.max.time())
@@ -167,7 +181,11 @@ def _gather(period: str) -> dict:
 
 @bp.get("/")
 def index():
-    data = _gather(request.args.get("period", "week"))
+    data = _gather(
+        request.args.get("period", "week"),
+        request.args.get("from"),
+        request.args.get("to"),
+    )
     data.pop("entries", None)
     return render_template("reports.html", **data)
 
@@ -175,7 +193,7 @@ def index():
 @bp.get("/export.csv")
 def export_csv():
     period = request.args.get("period", "week")
-    data = _gather(period)
+    data = _gather(period, request.args.get("from"), request.args.get("to"))
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["task", "project", "start", "end", "seconds", "source"])

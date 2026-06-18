@@ -28,6 +28,13 @@
           </label>
           <button type="button" class="link" onclick="window.ttTestSound && window.ttTestSound()">🔊 Test</button>
         </div>
+
+        <h3 class="settings-subhead">Appearance</h3>
+        <label class="checkbox">
+          <input type="checkbox" name="density" {{ 'checked' if values.density == 'compact' }}>
+          Compact mode (tighter spacing)
+        </label>
+
         <button class="primary" type="submit">Save settings</button>
       </form>
     </div>
@@ -36,7 +43,7 @@
   <aside class="col-side">
     <div class="card">
       <h2>Data</h2>
-      <p><a class="primary btn" href="{{ url_for('main.export_json') }}">⬇ Export JSON</a></p>
+      <p><a class="btn-ghost" href="{{ url_for('main.export_json') }}">⬇ Export JSON</a></p>
       <form method="post" action="{{ url_for('main.import_json') }}" enctype="multipart/form-data">
         <label>Import / restore (replaces all data)
           <input type="file" name="file" accept="application/json" required></label>

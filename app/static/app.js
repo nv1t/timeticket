@@ -65,14 +65,15 @@
     }
   }
 
-  // ---- task timer (header mini clock) -----------------------------------
-  var timerState = { running: false, base: 0, since: 0 };
+  // ---- task timer (header mini clock + tracking bar) --------------------
+  var timerState = { running: false, base: 0, since: 0, task: "" };
   function syncTimer() {
     api("/timers/status").then(function (d) {
       if (d.running) {
         timerState.running = true;
         timerState.base = d.elapsed_seconds;
         timerState.since = Date.now();
+        timerState.task = d.task_title || "Tracking";
       } else {
         timerState.running = false;
       }
@@ -82,13 +83,20 @@
   function paintTimer() {
     var box = document.getElementById("mini-timer");
     var txt = document.getElementById("mini-timer-text");
-    if (!box || !txt) return;
-    if (timerState.running) {
-      var elapsed = timerState.base + (Date.now() - timerState.since) / 1000;
-      txt.textContent = fmt(elapsed);
-      box.classList.remove("hidden");
-    } else {
-      box.classList.add("hidden");
+    var bar = document.getElementById("tracking-bar");
+    var elapsed = timerState.base + (Date.now() - timerState.since) / 1000;
+    if (box && txt) {
+      if (timerState.running) { txt.textContent = fmt(elapsed); box.classList.remove("hidden"); }
+      else { box.classList.add("hidden"); }
+    }
+    if (bar) {
+      if (timerState.running) {
+        document.getElementById("tb-task").textContent = timerState.task;
+        document.getElementById("tb-time").textContent = fmt(elapsed);
+        bar.classList.remove("hidden");
+      } else {
+        bar.classList.add("hidden");
+      }
     }
   }
 
@@ -216,8 +224,33 @@
       case ",": if (ROUTES.settings) location.assign(ROUTES.settings); break;
       case "d": case "D": e.preventDefault(); toggleTheme(); break;
       case "?": e.preventDefault(); openModal(ROUTES.shortcuts); break;
+      case "j": case "k": case "x": case "e": e.preventDefault(); listKey(e.key); break;
+      case "Enter": if (kbIndex >= 0) { e.preventDefault(); clickIn(".task-title"); } break;
     }
   });
+
+  // ---- keyboard navigation of the task list ----------------------------
+  var kbIndex = -1;
+  function kbTasks() { return Array.prototype.slice.call(document.querySelectorAll("#planner .task")); }
+  function paintKb(tasks) {
+    tasks.forEach(function (t, i) { t.classList.toggle("kb-active", i === kbIndex); });
+    if (kbIndex >= 0 && tasks[kbIndex]) tasks[kbIndex].scrollIntoView({ block: "nearest" });
+  }
+  function clickIn(sel) {
+    var tasks = kbTasks();
+    if (kbIndex >= 0 && tasks[kbIndex]) {
+      var el = tasks[kbIndex].querySelector(sel);
+      if (el) el.click();
+    }
+  }
+  function listKey(key) {
+    var tasks = kbTasks();
+    if (!tasks.length) return;
+    if (key === "j") { kbIndex = kbIndex < 0 ? 0 : Math.min(tasks.length - 1, kbIndex + 1); paintKb(tasks); }
+    else if (key === "k") { kbIndex = kbIndex <= 0 ? 0 : kbIndex - 1; paintKb(tasks); }
+    else if (key === "x") { clickIn(".check"); }          // toggle done
+    else if (key === "e") { clickIn(".task-title"); }      // open details
+  }
 
   // ---- tag autocomplete (token-aware) ----------------------------------
   // Projects use a native <datalist>; tags are comma-separated so they need a
@@ -300,10 +333,23 @@
     });
   }
 
+  // ---- pomodoro collapse (persisted) -----------------------------------
+  function applyPomoCollapse() {
+    var card = document.getElementById("pomodoro-card");
+    if (!card) return;
+    card.classList.toggle("pomo-collapsed", localStorage.getItem("tt-pomo-collapsed") === "1");
+  }
+  document.body.addEventListener("click", function (e) {
+    if (!e.target.closest(".pomo-collapse")) return;
+    var collapsed = localStorage.getItem("tt-pomo-collapsed") === "1";
+    localStorage.setItem("tt-pomo-collapsed", collapsed ? "0" : "1");
+    applyPomoCollapse();
+  });
+
   // ---- wire up ----------------------------------------------------------
   function boot() {
     pomo._fired = false;
-    syncTimer(); syncPomo(); initSortable(); initTagAutocomplete();
+    syncTimer(); syncPomo(); initSortable(); initTagAutocomplete(); applyPomoCollapse();
     if ("Notification" in window && Notification.permission === "default") {
       Notification.requestPermission();
     }
@@ -317,17 +363,22 @@
     syncTimer();
     if (evt.target && (evt.target.id === "pomodoro" || evt.target.closest && evt.target.closest("#pomodoro"))) {
       syncPomo();
+      applyPomoCollapse();
     }
+    if (evt.target && evt.target.id === "planner") { kbIndex = -1; }
     initSortable();
     initTagAutocomplete(evt.target || document);
   });
 
-  // Toast on successful mutating requests.
+  // Toast + timer resync on successful mutating requests.
   document.body.addEventListener("htmx:afterRequest", function (evt) {
     var c = evt.detail && evt.detail.requestConfig;
     if (c && c.verb && c.verb.toLowerCase() !== "get" && evt.detail.successful) {
       var t = document.getElementById("toast");
       if (t) { t.textContent = "Saved"; t.classList.add("show"); setTimeout(function () { t.classList.remove("show"); }, 1200); }
+      // keep the tracking bar / mini-timer accurate after any change
+      var path = (c.path || "");
+      if (path.indexOf("/timers/") !== -1 || path.indexOf("/pomodoro/") !== -1) { syncTimer(); }
     }
   });
 })();

@@ -13,7 +13,7 @@ def test_manage_page_lists_projects_and_tags(client, app):
     assert b"Alpha" in html and b"beta" in html
 
 
-def test_create_rename_delete_project(client, app):
+def test_create_and_rename_project(client, app):
     client.post("/manage/projects", data={"name": "Work", "color": "#4f46e5"})
     with app.app_context():
         p = Project.query.filter_by(name="Work").first()
@@ -25,16 +25,47 @@ def test_create_rename_delete_project(client, app):
         p = db.session.get(Project, pid)
         assert p.name == "Job" and p.color == "#ff0000"
 
-    # a task using the project keeps existing but loses the link on delete
+
+def test_project_has_no_delete_route(client, app):
+    client.post("/manage/projects", data={"name": "X"})
     with app.app_context():
-        t = Task(title="x", project_id=pid)
-        db.session.add(t)
+        pid = Project.query.filter_by(name="X").first().id
+    # the old delete endpoint is gone
+    assert client.post(f"/manage/projects/{pid}/delete").status_code == 404
+
+
+def test_archive_project_cascades_to_tasks_and_restores(client, app):
+    client.post("/manage/projects", data={"name": "Sunset"})
+    with app.app_context():
+        pid = Project.query.filter_by(name="Sunset").first().id
+        t1 = Task(title="t1", project_id=pid)
+        t2 = Task(title="t2", project_id=pid)
+        db.session.add_all([t1, t2])
         db.session.commit()
-        tid = t.id
-    client.post(f"/manage/projects/{pid}/delete")
+        ids = [t1.id, t2.id]
+
+    client.post(f"/manage/projects/{pid}/archive")
     with app.app_context():
-        assert db.session.get(Project, pid) is None
-        assert db.session.get(Task, tid).project_id is None  # task survived
+        assert db.session.get(Project, pid).archived is True
+        assert all(db.session.get(Task, i).archived for i in ids)  # tasks archived too
+        # project no longer offered in autocomplete
+        assert "Sunset" not in [
+            p.name for p in Project.query.filter_by(archived=False)
+        ]
+
+    client.post(f"/manage/projects/{pid}/unarchive")
+    with app.app_context():
+        assert db.session.get(Project, pid).archived is False
+        assert not any(db.session.get(Task, i).archived for i in ids)  # tasks restored
+
+
+def test_task_has_no_delete_route(client, app):
+    client.post("/tasks/", data={"title": "keep"})
+    with app.app_context():
+        tid = Task.query.filter_by(title="keep").first().id
+    assert client.delete(f"/tasks/{tid}").status_code in (404, 405)
+    with app.app_context():
+        assert db.session.get(Task, tid) is not None  # still there
 
 
 def test_create_and_delete_tag_unlinks_from_tasks(client, app):

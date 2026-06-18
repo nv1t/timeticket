@@ -82,14 +82,18 @@ def _ensure_columns() -> None:
     if db.engine.url.get_backend_name() != "sqlite":
         return
     inspector = inspect(db.engine)
-    if not inspector.has_table("task"):
-        return
-    existing = {c["name"] for c in inspector.get_columns("task")}
-    additions = {"definition_of_done": "TEXT DEFAULT ''"}
+    additions = {
+        "task": {"definition_of_done": "TEXT DEFAULT ''"},
+        "project": {"archived": "BOOLEAN DEFAULT 0"},
+    }
     with db.engine.begin() as conn:
-        for column, ddl in additions.items():
-            if column not in existing:
-                conn.exec_driver_sql(f"ALTER TABLE task ADD COLUMN {column} {ddl}")
+        for table, cols in additions.items():
+            if not inspector.has_table(table):
+                continue
+            existing = {c["name"] for c in inspector.get_columns(table)}
+            for column, ddl in cols.items():
+                if column not in existing:
+                    conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
 def _enable_wal() -> None:
@@ -129,7 +133,9 @@ def _register_jinja_helpers(app: Flask) -> None:
             "theme": settings.get("theme", "dark"),
             "auth_enabled": bool(app.config.get("AUTH_PASSWORD")),
             "today": date.today(),
-            "ac_projects": [p.name for p in Project.query.order_by(Project.name)],
+            "ac_projects": [
+                p.name for p in Project.query.filter_by(archived=False).order_by(Project.name)
+            ],
             "ac_tags": [t.name for t in Tag.query.order_by(Tag.name)],
         }
 

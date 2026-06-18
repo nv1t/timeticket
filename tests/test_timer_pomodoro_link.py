@@ -18,8 +18,8 @@ def test_starting_timer_starts_work_pomodoro(client, app):
     tid = _make_task(client, app)
     r = client.post(f"/timers/start/{tid}")
     assert r.status_code == 200
-    # the response asks htmx to refresh the Pomodoro panel
-    assert r.headers.get("HX-Trigger") == "pomodoro-refresh"
+    # the response asks htmx to refresh the Pomodoro panel (and planner)
+    assert "pomodoro-refresh" in r.headers.get("HX-Trigger", "")
 
     active = _active_sessions(app)
     assert len(active) == 1

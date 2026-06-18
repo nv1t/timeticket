@@ -2,8 +2,12 @@
      data-active="{{ '1' if session else '0' }}"
      data-kind="{{ session.kind if session else '' }}"
      data-planned="{{ session.planned_seconds if session else 0 }}">
-  <h2>🍅 Pomodoro</h2>
+  <div class="pomo-head">
+    <h2>🍅 Pomodoro</h2>
+    <button class="pomo-collapse icon-btn" type="button" title="Collapse / expand">▾</button>
+  </div>
 
+  <div class="pomo-body">
   <div class="pomo-clock" id="pomo-clock">{{ '%02d:00' | format((session.planned_seconds // 60) if session else 25) }}</div>
   <div class="pomo-kind" id="pomo-kind">{{ (session.kind | replace('_',' ') | title) if session else 'Ready' }}</div>
 
@@ -29,4 +33,5 @@
   {% endif %}
 
   <p class="muted pomo-count">Completed today: <strong>{{ completed_today }}</strong> 🍅</p>
+  </div>
 </div>

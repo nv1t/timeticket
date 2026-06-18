@@ -20,48 +20,64 @@
   <script src="{{ url_for('static', filename='sortable.min.js') }}" defer></script>
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
-<body data-pomodoro-sound="{{ settings.get('pomodoro_sound', '1') }}">
-  <header class="topbar">
-    <a href="{{ url_for('main.index') }}" class="brand">⏱ TimeTicket</a>
-    <nav>
-      <a href="{{ url_for('main.index') }}" class="{{ 'active' if request.endpoint == 'main.index' }}">Today</a>
-      <a href="{{ url_for('reports.index') }}" class="{{ 'active' if request.endpoint == 'reports.index' }}">Reports</a>
-      <a href="{{ url_for('manage.index') }}" class="{{ 'active' if request.endpoint == 'manage.index' }}">Manage</a>
-      <a href="{{ url_for('main.settings_page') }}" class="{{ 'active' if request.endpoint == 'main.settings_page' }}">Settings</a>
-    </nav>
-    <div class="topbar-right">
-      <div id="mini-timer" class="mini-timer hidden">
-        <span class="dot"></span><span id="mini-timer-text">--</span>
-      </div>
+<body data-pomodoro-sound="{{ settings.get('pomodoro_sound', '1') }}" data-density="{{ settings.get('density', 'comfortable') }}">
+  <div class="app">
+    <aside class="sidebar">
+      <a href="{{ url_for('main.index') }}" class="brand">⏱ <span class="brand-label">TimeTicket</span></a>
+
       <button class="newtask-btn" title="New task (Space)"
               hx-get="{{ url_for('tasks.quick_add_modal') }}" hx-target="#modal" hx-swap="innerHTML">
-        ＋ New
+        <span class="plus">＋</span><span class="nav-label"> New task</span>
       </button>
-      <button class="icon-btn" title="Keyboard shortcuts (?)"
-              hx-get="{{ url_for('main.shortcuts') }}" hx-target="#modal" hx-swap="innerHTML">⌨</button>
-      <form hx-post="{{ url_for('main.settings_theme') }}" class="inline">
-        <input type="hidden" name="theme" value="{{ theme }}">
-        <button class="icon-btn" title="Toggle theme">{{ '🌙' if theme == 'dark' else '☀️' }}</button>
-      </form>
-      {% if auth_enabled %}
-      <form hx-post="{{ url_for('auth.logout') }}" hx-confirm="Log out?" class="inline">
-        <button class="icon-btn" title="Log out">⎋</button>
-      </form>
-      {% endif %}
-    </div>
-  </header>
 
-  <main class="layout">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for cat, msg in messages %}
-        <div class="flash {{ cat }}">{{ msg }}</div>
-      {% endfor %}
-    {% endwith %}
-    {% block content %}{% endblock %}
-  </main>
+      <nav class="side-nav">
+        <a href="{{ url_for('main.index') }}" class="nav-item {{ 'active' if request.endpoint == 'main.index' }}"><span class="nav-ico">🗓</span><span class="nav-label">Today</span></a>
+        <a href="{{ url_for('reports.index') }}" class="nav-item {{ 'active' if request.endpoint == 'reports.index' }}"><span class="nav-ico">📊</span><span class="nav-label">Reports</span></a>
+        <a href="{{ url_for('manage.index') }}" class="nav-item {{ 'active' if request.endpoint == 'manage.index' }}"><span class="nav-ico">🗂</span><span class="nav-label">Manage</span></a>
+        <a href="{{ url_for('main.settings_page') }}" class="nav-item {{ 'active' if request.endpoint == 'main.settings_page' }}"><span class="nav-ico">⚙️</span><span class="nav-label">Settings</span></a>
+      </nav>
+
+      <div class="side-foot">
+        <div id="mini-timer" class="mini-timer hidden">
+          <span class="dot"></span><span id="mini-timer-text">--</span>
+        </div>
+        <div class="side-tools">
+          <button class="icon-btn" title="Keyboard shortcuts (?)"
+                  hx-get="{{ url_for('main.shortcuts') }}" hx-target="#modal" hx-swap="innerHTML">⌨</button>
+          <form hx-post="{{ url_for('main.settings_theme') }}" class="inline">
+            <input type="hidden" name="theme" value="{{ theme }}">
+            <button class="icon-btn" title="Toggle theme">{{ '🌙' if theme == 'dark' else '☀️' }}</button>
+          </form>
+          {% if auth_enabled %}
+          <form hx-post="{{ url_for('auth.logout') }}" hx-confirm="Log out?" class="inline">
+            <button class="icon-btn" title="Log out">⎋</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </aside>
+
+    <main class="content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for cat, msg in messages %}
+          <div class="flash {{ cat }}">{{ msg }}</div>
+        {% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 
   <div id="toast" class="toast"></div>
   <div id="modal"></div>
+
+  <!-- Always-visible "currently tracking" bar (shown by JS while a timer runs) -->
+  <div id="tracking-bar" class="tracking-bar hidden">
+    <span class="dot"></span>
+    <span class="tb-task" id="tb-task">—</span>
+    <span class="tb-time" id="tb-time">0:00</span>
+    <button class="tb-stop" title="Stop timer"
+            hx-post="{{ url_for('timers.stop') }}" hx-swap="none">⏹ Stop</button>
+  </div>
 
   <datalist id="dl-projects">
     {% for name in ac_projects %}<option value="{{ name }}"></option>{% endfor %}

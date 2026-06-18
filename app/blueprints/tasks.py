@@ -250,16 +250,17 @@ def toggle(task_id: int):
 
 @bp.post("/<int:task_id>/archive")
 def archive(task_id: int):
+    """Tasks are archived, never deleted."""
     task = db.session.get(Task, task_id) or abort(404)
     task.archived = True
     db.session.commit()
     return _tasks_changed()
 
 
-@bp.delete("/<int:task_id>")
-def delete(task_id: int):
+@bp.post("/<int:task_id>/unarchive")
+def unarchive(task_id: int):
     task = db.session.get(Task, task_id) or abort(404)
-    db.session.delete(task)
+    task.archived = False
     db.session.commit()
     return _tasks_changed()
 

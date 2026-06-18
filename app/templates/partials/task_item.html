@@ -4,7 +4,7 @@
     <span class="drag-handle" title="Drag to reorder">⠿</span>
     <form hx-post="{{ url_for('tasks.toggle', task_id=task.id) }}"
           hx-target="#planner" hx-swap="innerHTML" class="inline">
-      <button class="check" title="Toggle done">{{ '☑' if task.done else '☐' }}</button>
+      <button class="check {{ 'checked' if task.done }}" title="Toggle done" aria-label="Toggle done"></button>
     </form>
 
     <div class="task-main">
@@ -14,11 +14,17 @@
               hx-target="#modal" hx-swap="innerHTML">{{ task.title }}</span>
         {% if task.notes or task.definition_of_done %}<span class="has-notes" title="Has details">📝</span>{% endif %}
         {% if task.priority %}<span class="badge prio">P{{ task.priority }}</span>{% endif %}
-        {% if task.project %}<span class="badge" style="background:{{ task.project.color }}">{{ task.project.name }}</span>{% endif %}
-        {% for tag in task.tags %}<span class="badge tag" style="border-color:{{ tag.color }}">{{ tag.name }}</span>{% endfor %}
+        {% if task.project %}<span class="badge badge-link" style="background:{{ task.project.color }}"
+              title="Filter by {{ task.project.name }}"
+              hx-get="{{ url_for('tasks.search', project_id=task.project.id) }}"
+              hx-target="#planner" hx-swap="innerHTML">{{ task.project.name }}</span>{% endif %}
+        {% for tag in task.tags %}<span class="badge tag badge-link" style="border-color:{{ tag.color }}"
+              title="Filter by {{ tag.name }}"
+              hx-get="{{ url_for('tasks.search', tag_id=tag.id) }}"
+              hx-target="#planner" hx-swap="innerHTML">{{ tag.name }}</span>{% endfor %}
       </div>
       <div class="task-meta">
-        {% if task.due_date %}<span class="meta-due">📅 {{ task.due_date.isoformat() }}</span>{% endif %}
+        {% if task.due_date %}<span class="meta-due {{ 'overdue' if task.due_date < today else ('due-today' if task.due_date == today) }}">📅 {{ task.due_date.isoformat() }}</span>{% endif %}
         <span class="meta-time">
           ⏱ {{ task.tracked_seconds | fmt_duration }}{% if task.estimate_minutes %} / {{ task.estimate_minutes }}m{% endif %}
         </span>

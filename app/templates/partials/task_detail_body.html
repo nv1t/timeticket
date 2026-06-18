@@ -38,11 +38,6 @@
           hx-post="{{ url_for('tasks.archive', task_id=task.id) }}"
           hx-swap="none"
           hx-on::after-request="document.getElementById('modal').innerHTML='';">📦 Archive</button>
-  <button class="btn-ghost danger-text"
-          hx-delete="{{ url_for('tasks.delete', task_id=task.id) }}"
-          hx-confirm="Delete this task and its time entries?"
-          hx-swap="none"
-          hx-on::after-request="document.getElementById('modal').innerHTML='';">🗑 Delete</button>
 </div>
 
 <div class="detail-section">

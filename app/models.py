@@ -27,12 +27,13 @@ class Project(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False, unique=True)
     color = db.Column(db.String(20), default="#4f46e5")
+    archived = db.Column(db.Boolean, default=False, index=True)
     created_at = db.Column(db.DateTime, default=utcnow)
 
     tasks = db.relationship("Task", back_populates="project")
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "name": self.name, "color": self.color}
+        return {"id": self.id, "name": self.name, "color": self.color, "archived": self.archived}
 
 
 class Tag(db.Model):
@@ -191,6 +192,7 @@ DEFAULT_SETTINGS = {
     "link_timer_pomodoro": "1",
     "pomodoro_sound": "1",
     "theme": "dark",
+    "density": "comfortable",
 }
 
 

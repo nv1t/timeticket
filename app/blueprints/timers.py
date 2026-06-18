@@ -18,9 +18,9 @@ def _link_pomodoro() -> bool:
 
 
 def _with_pomodoro_refresh(body, status=200):
-    """Tell htmx to reload the Pomodoro panel after a timer change."""
+    """Tell htmx to refresh the Pomodoro panel, planner, and today summary."""
     resp = make_response(body, status)
-    resp.headers["HX-Trigger"] = "pomodoro-refresh"
+    resp.headers["HX-Trigger"] = "pomodoro-refresh, tasks-changed"
     return resp
 
 

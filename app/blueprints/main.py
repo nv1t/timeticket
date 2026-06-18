@@ -40,13 +40,41 @@ def index():
     """Today / planner view — the default landing page."""
     from .tasks import planner_context
 
-    projects = Project.query.order_by(Project.name).all()
+    projects = Project.query.filter_by(archived=False).order_by(Project.name).all()
     tags = Tag.query.order_by(Tag.name).all()
     return render_template(
         "index.html",
         projects=projects,
         tags=tags,
         **planner_context(),
+    )
+
+
+@bp.get("/today/summary")
+def today_summary():
+    """Small 'today at a glance' card for the planner sidebar."""
+    start = datetime.combine(date.today(), datetime.min.time())
+    end = datetime.combine(date.today(), datetime.max.time())
+    entries = TimeEntry.query.filter(
+        TimeEntry.start_at >= start, TimeEntry.start_at <= end
+    ).all()
+    tracked = sum(e.duration_seconds for e in entries)
+    pomodoros = PomodoroSession.query.filter(
+        PomodoroSession.kind == "work",
+        PomodoroSession.completed.is_(True),
+        PomodoroSession.start_at >= start,
+        PomodoroSession.start_at <= end,
+    ).count()
+    completed = Task.query.filter(
+        Task.completed_at.isnot(None),
+        Task.completed_at >= start,
+        Task.completed_at <= end,
+    ).count()
+    return render_template(
+        "partials/today_summary.html",
+        tracked=tracked,
+        pomodoros=pomodoros,
+        completed=completed,
     )
 
 
@@ -70,6 +98,7 @@ def settings_save():
     set_setting("pomodoro_auto_start", "1" if request.form.get("pomodoro_auto_start") else "0")
     set_setting("link_timer_pomodoro", "1" if request.form.get("link_timer_pomodoro") else "0")
     set_setting("pomodoro_sound", "1" if request.form.get("pomodoro_sound") else "0")
+    set_setting("density", "compact" if request.form.get("density") else "comfortable")
     db.session.commit()
     return redirect(url_for("main.settings_page"))
 

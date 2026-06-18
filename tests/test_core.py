@@ -28,10 +28,15 @@ def test_task_crud(client, app):
     with app.app_context():
         assert db.session.get(Task, tid).title == "Buy oat milk"
 
-    # delete
-    client.delete(f"/tasks/{tid}")
+    # archive (tasks are archived, not deleted)
+    client.post(f"/tasks/{tid}/archive")
     with app.app_context():
-        assert db.session.get(Task, tid) is None
+        t = db.session.get(Task, tid)
+        assert t is not None and t.archived is True
+    # restore
+    client.post(f"/tasks/{tid}/unarchive")
+    with app.app_context():
+        assert db.session.get(Task, tid).archived is False
 
 
 def test_tags_created_on_the_fly(client, app):

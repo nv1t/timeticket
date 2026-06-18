@@ -12,8 +12,15 @@
         <a href="{{ url_for('reports.index', period=key) }}"
            class="tab {{ 'active' if period == key }}">{{ lbl }}</a>
       {% endfor %}
+      <span class="tab {{ 'active' if period == 'custom' }}">Custom</span>
     </div>
-    <a class="btn-ghost" href="{{ url_for('reports.export_csv', period=period) }}">⬇ CSV</a>
+    <form class="range-form" method="get" action="{{ url_for('reports.index') }}">
+      <input type="date" name="from" value="{{ start.isoformat() if period == 'custom' else '' }}" required>
+      <span class="muted">→</span>
+      <input type="date" name="to" value="{{ end.isoformat() if period == 'custom' else '' }}" required>
+      <button class="btn-ghost" type="submit">Apply</button>
+    </form>
+    <a class="btn-ghost" href="{{ url_for('reports.export_csv', period=period, **({'from': start.isoformat(), 'to': end.isoformat()} if period == 'custom' else {})) }}">⬇ CSV</a>
   </div>
 </div>
 

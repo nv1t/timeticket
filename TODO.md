@@ -45,7 +45,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · ⭐ MVP must-have
 - [x] Priority levels
 - [x] Tags / labels (color-coded, created on the fly; autocomplete in task forms)
 - [x] Projects / workspaces to group tasks (autocomplete in task forms)
-- [x] Manage page — rename / recolor / delete projects & tags (with task counts)
+- [x] Manage page — rename / recolor projects & tags; **archive** (never delete) projects & tasks, archiving a project cascades to its tasks, with a restore area
 - [x] Project templates — markdown-defined task sets; spin up a new project from a template
 - [x] Estimates (time budget per task)
 - [ ] Recurring / repeating tasks
@@ -86,7 +86,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · ⭐ MVP must-have
 - [x] Estimate vs. actual accuracy (over/under bars)
 - [~] Pomodoro / productivity streaks (pomodoros + tasks-done KPIs; streaks TODO)
 - [~] Export reports — CSV done; PDF TODO
-- [ ] Filterable report range (TimeTagger-style date picker)
+- [x] Filterable report range (Day/Week/Month + custom from–to date picker)
 
 ## 5. Accounts, Auth & Multi-user
 - [x] ⭐ Single-user mode that works with zero auth setup
@@ -110,8 +110,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · ⭐ MVP must-have
 - [x] ⭐ Dark / light theme
 - [x] Inline edit / add tasks without full page reload (htmx swaps)
 - [x] Optimistic-ish UX: loading indicators (`hx-indicator`), toast on save
-- [x] Keyboard shortcuts for power users (Space = quick-add modal, S/T/R/D/?/Esc, etc.)
+- [x] Keyboard shortcuts (Space/S/T/R/D/?/Esc) + task-list nav (j/k/x/e/Enter)
 - [x] Today / planner view as the default landing page
+- [x] Sidebar nav layout; mobile-friendly icon bar
+- [x] Always-visible "currently tracking" bar (task · live timer · stop)
+- [x] "Today at a glance" summary; collapsible Pomodoro
+- [x] Colored due dates (overdue / due-today); clickable tag & project badges to filter
+- [x] Friendly empty state; compact density mode
 - [x] Drag-and-drop reordering (htmx + Sortable.js)
 - [ ] Kanban / board view (optional)
 - [ ] Calendar view

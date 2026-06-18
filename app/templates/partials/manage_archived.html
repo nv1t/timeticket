@@ -1,0 +1,37 @@
+<div id="archived-section"
+     hx-get="{{ url_for('manage.archived_fragment') }}"
+     hx-trigger="catalog-changed from:body" hx-swap="outerHTML">
+  {% if not archived_projects and not archived_tasks %}
+    <p class="muted empty-hint">Nothing archived. Archived projects and tasks can be restored here.</p>
+  {% endif %}
+
+  {% if archived_projects %}
+  <h4 class="archived-sub">Projects</h4>
+  <ul class="catalog">
+    {% for p in archived_projects %}
+    <li class="catalog-row">
+      <span class="legend-dot" style="background: {{ p.color }}"></span>
+      <span class="tmpl-name">{{ p.name }}</span>
+      {% set n = p.tasks | length %}
+      <span class="muted catalog-count">{{ n }} task{{ '' if n == 1 else 's' }}</span>
+      <button class="link" title="Restore project and its tasks"
+              hx-post="{{ url_for('manage.unarchive_project', project_id=p.id) }}" hx-swap="none">↩ Restore</button>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if archived_tasks %}
+  <h4 class="archived-sub">Tasks</h4>
+  <ul class="catalog">
+    {% for t in archived_tasks %}
+    <li class="catalog-row">
+      <span class="tmpl-name">{{ t.title }}</span>
+      {% if t.project %}<span class="badge" style="background:{{ t.project.color }}">{{ t.project.name }}</span>{% endif %}
+      <button class="link" title="Restore task"
+              hx-post="{{ url_for('manage.unarchive_task', task_id=t.id) }}" hx-swap="none">↩ Restore</button>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
