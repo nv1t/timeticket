@@ -1,0 +1,43 @@
+<div class="modal-head">
+  <h3>Edit task</h3>
+  <button class="icon-btn" title="Close (Esc)"
+          onclick="document.getElementById('modal').innerHTML='';">✕</button>
+</div>
+
+<form class="edit-form"
+      hx-post="{{ url_for('tasks.update', task_id=task.id) }}"
+      hx-target="#task-modal-body" hx-swap="innerHTML">
+  <label>Title<input type="text" name="title" value="{{ task.title }}" required></label>
+  <label>Description (markdown)
+    <textarea name="notes" rows="4" placeholder="What is this task about?">{{ task.notes or '' }}</textarea>
+  </label>
+  <label>✓ Definition of done
+    <textarea name="definition_of_done" rows="3"
+              placeholder="How will you know it's complete?">{{ task.definition_of_done or '' }}</textarea>
+  </label>
+  <div class="edit-grid">
+    <label>Priority
+      <select name="priority">
+        {% for v, lbl in [(0,'None'),(1,'Low'),(2,'Medium'),(3,'High')] %}
+          <option value="{{ v }}" {{ 'selected' if task.priority == v }}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Project
+      <input type="text" name="project" list="dl-projects" placeholder="No project"
+             value="{{ task.project.name if task.project else '' }}">
+    </label>
+    <label>Estimate (min)
+      <input type="number" name="estimate_minutes" min="0" step="5" value="{{ task.estimate_minutes or '' }}">
+    </label>
+    <label>Due<input type="date" name="due_date" value="{{ task.due_date.isoformat() if task.due_date else '' }}"></label>
+    <label>Scheduled<input type="date" name="scheduled_date" value="{{ task.scheduled_date.isoformat() if task.scheduled_date else '' }}"></label>
+    <label>Tags<input type="text" name="tags" data-ac-tags value="{{ task.tags | map(attribute='name') | join(', ') }}"></label>
+  </div>
+  <div class="modal-actions">
+    <button class="btn-ghost" type="button"
+            hx-get="{{ url_for('tasks.detail', task_id=task.id) }}"
+            hx-target="#modal" hx-swap="innerHTML">Cancel</button>
+    <button class="primary" type="submit">Save</button>
+  </div>
+</form>

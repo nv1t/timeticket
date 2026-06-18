@@ -1,0 +1,51 @@
+<li class="task {{ 'done' if task.done else '' }} prio-{{ task.priority }}"
+    id="task-{{ task.id }}" data-id="{{ task.id }}">
+  <div class="task-row">
+    <span class="drag-handle" title="Drag to reorder">⠿</span>
+    <form hx-post="{{ url_for('tasks.toggle', task_id=task.id) }}"
+          hx-target="#planner" hx-swap="innerHTML" class="inline">
+      <button class="check" title="Toggle done">{{ '☑' if task.done else '☐' }}</button>
+    </form>
+
+    <div class="task-main">
+      <div class="task-title-line">
+        <span class="task-title"
+              hx-get="{{ url_for('tasks.detail', task_id=task.id) }}"
+              hx-target="#modal" hx-swap="innerHTML">{{ task.title }}</span>
+        {% if task.notes or task.definition_of_done %}<span class="has-notes" title="Has details">📝</span>{% endif %}
+        {% if task.priority %}<span class="badge prio">P{{ task.priority }}</span>{% endif %}
+        {% if task.project %}<span class="badge" style="background:{{ task.project.color }}">{{ task.project.name }}</span>{% endif %}
+        {% for tag in task.tags %}<span class="badge tag" style="border-color:{{ tag.color }}">{{ tag.name }}</span>{% endfor %}
+      </div>
+      <div class="task-meta">
+        {% if task.due_date %}<span class="meta-due">📅 {{ task.due_date.isoformat() }}</span>{% endif %}
+        <span class="meta-time">
+          ⏱ {{ task.tracked_seconds | fmt_duration }}{% if task.estimate_minutes %} / {{ task.estimate_minutes }}m{% endif %}
+        </span>
+        {% if task.estimate_minutes %}
+          {% set pct = (task.tracked_minutes / task.estimate_minutes * 100) | round(0, 'floor') | int %}
+          <span class="progress-mini"><span style="width: {{ [pct,100]|min }}%; background: {{ '#ef4444' if pct > 100 else '#22c55e' }}"></span></span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="task-actions">
+      {% set is_running = running and running.task_id == task.id %}
+      {% if is_running %}
+        <form hx-post="{{ url_for('timers.stop') }}" hx-target="#task-{{ task.id }}" hx-swap="outerHTML" class="inline">
+          <button class="timer-btn running" title="Stop timer">⏹</button>
+        </form>
+      {% else %}
+        <form hx-post="{{ url_for('timers.start', task_id=task.id) }}" hx-target="#task-{{ task.id }}" hx-swap="outerHTML" class="inline">
+          <button class="timer-btn" title="Start timer">▶</button>
+        </form>
+      {% endif %}
+      <button class="icon-btn" title="Schedule on a day"
+              hx-get="{{ url_for('tasks.schedule_modal', task_id=task.id) }}"
+              hx-target="#modal" hx-swap="innerHTML">📅</button>
+      <button class="icon-btn" title="Details"
+              hx-get="{{ url_for('tasks.detail', task_id=task.id) }}"
+              hx-target="#modal" hx-swap="innerHTML">⋯</button>
+    </div>
+  </div>
+</li>

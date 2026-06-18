@@ -1,0 +1,81 @@
+"""Done section on the planner, end-of-day, and the reports worklog timeline."""
+from datetime import date, datetime, timedelta
+
+from app.blueprints.reports import _gather
+from app.blueprints.tasks import planner_context
+from app.extensions import db
+from app.models import Task, TimeEntry
+
+
+def _make(client, app, title):
+    client.post("/tasks/", data={"title": title})
+    with app.app_context():
+        return Task.query.filter_by(title=title).first().id
+
+
+def test_done_tasks_go_to_done_section(client, app):
+    tid = _make(client, app, "Finish me")
+    client.post(f"/tasks/{tid}/plan-today")          # now in Today
+    with app.app_context():
+        ctx = planner_context()
+        assert "Finish me" in [t.title for t in ctx["today_tasks"]]
+        assert ctx["done_tasks"] == []
+
+    client.post(f"/tasks/{tid}/toggle")              # mark done
+    with app.app_context():
+        ctx = planner_context()
+        assert "Finish me" not in [t.title for t in ctx["today_tasks"]]
+        assert "Finish me" in [t.title for t in ctx["done_tasks"]]
+
+
+def test_new_day_carries_overdue_to_today_and_archives_done(client, app):
+    today = date.today()
+    yesterday = today - timedelta(days=1)
+    with app.app_context():
+        overdue = Task(title="Carried over", scheduled_date=yesterday)   # unfinished, past
+        done = Task(title="Finished", scheduled_date=yesterday, done=True)  # done, past
+        backlog = Task(title="Someday")                                   # unscheduled
+        db.session.add_all([overdue, done, backlog])
+        db.session.commit()
+        oid, did, bid = overdue.id, done.id, backlog.id
+
+    r = client.post("/tasks/new-day")
+    assert r.status_code == 200
+    with app.app_context():
+        assert db.session.get(Task, oid).scheduled_date == today   # pulled into today
+        assert db.session.get(Task, did).archived is True          # done -> archived
+        assert db.session.get(Task, bid).scheduled_date is None     # backlog untouched
+        ctx = planner_context()
+        assert "Carried over" in [t.title for t in ctx["today_tasks"]]
+        assert ctx["done_tasks"] == []
+
+
+def test_worklog_groups_entries_by_day(client, app):
+    tid = _make(client, app, "Tracked task")
+    with app.app_context():
+        # two entries on two different days
+        d1 = datetime.combine(date.today() - timedelta(days=1), datetime.min.time()).replace(hour=9)
+        d2 = datetime.combine(date.today(), datetime.min.time()).replace(hour=14)
+        db.session.add(TimeEntry(task_id=tid, start_at=d1, end_at=d1 + timedelta(minutes=30)))
+        db.session.add(TimeEntry(task_id=tid, start_at=d2, end_at=d2 + timedelta(minutes=45)))
+        db.session.commit()
+
+        data = _gather("week")
+        worklog = data["worklog"]
+        assert len(worklog) == 2
+        # most recent day first
+        assert worklog[0]["date"] == date.today()
+        assert worklog[0]["total"] == 45 * 60
+        assert worklog[0]["entries"][0]["title"] == "Tracked task"
+
+
+def test_reports_page_renders_timeline(client, app):
+    tid = _make(client, app, "Timeline task")
+    with app.app_context():
+        s = datetime.combine(date.today(), datetime.min.time()).replace(hour=10)
+        db.session.add(TimeEntry(task_id=tid, start_at=s, end_at=s + timedelta(minutes=20)))
+        db.session.commit()
+    html = client.get("/reports/?period=week").data
+    assert b"Worklog" in html
+    assert b"timeline" in html
+    assert b"Timeline task" in html

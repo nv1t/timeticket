@@ -1,0 +1,10 @@
+<section class="planner-section">
+  <h2>🔎 Results <span class="count">{{ tasks | length }}</span></h2>
+  <ul class="task-list">
+    {% for task in tasks %}
+      {% include "partials/task_item.html" %}
+    {% else %}
+      <li class="empty muted">No tasks match.</li>
+    {% endfor %}
+  </ul>
+</section>

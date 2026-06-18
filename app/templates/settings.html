@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid">
+  <section class="col-main">
+    <div class="card">
+      <h2>Pomodoro</h2>
+      <form method="post" action="{{ url_for('main.settings_save') }}" class="settings-form">
+        <label>Work minutes
+          <input type="number" name="pomodoro_work_minutes" min="1" value="{{ values.pomodoro_work_minutes }}"></label>
+        <label>Short break minutes
+          <input type="number" name="pomodoro_short_break_minutes" min="1" value="{{ values.pomodoro_short_break_minutes }}"></label>
+        <label>Long break minutes
+          <input type="number" name="pomodoro_long_break_minutes" min="1" value="{{ values.pomodoro_long_break_minutes }}"></label>
+        <label>Long break after N pomodoros
+          <input type="number" name="pomodoro_long_break_interval" min="1" value="{{ values.pomodoro_long_break_interval }}"></label>
+        <label class="checkbox">
+          <input type="checkbox" name="pomodoro_auto_start" {{ 'checked' if values.pomodoro_auto_start == '1' }}>
+          Auto-start next session
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" name="link_timer_pomodoro" {{ 'checked' if values.link_timer_pomodoro == '1' }}>
+          Start a Pomodoro when I start a task timer
+        </label>
+        <div class="checkbox-row">
+          <label class="checkbox">
+            <input type="checkbox" name="pomodoro_sound" {{ 'checked' if values.pomodoro_sound == '1' }}>
+            Play a sound when a session ends
+          </label>
+          <button type="button" class="link" onclick="window.ttTestSound && window.ttTestSound()">🔊 Test</button>
+        </div>
+        <button class="primary" type="submit">Save settings</button>
+      </form>
+    </div>
+  </section>
+
+  <aside class="col-side">
+    <div class="card">
+      <h2>Data</h2>
+      <p><a class="primary btn" href="{{ url_for('main.export_json') }}">⬇ Export JSON</a></p>
+      <form method="post" action="{{ url_for('main.import_json') }}" enctype="multipart/form-data">
+        <label>Import / restore (replaces all data)
+          <input type="file" name="file" accept="application/json" required></label>
+        <button class="danger" type="submit"
+                onclick="return confirm('This replaces ALL current data. Continue?')">⬆ Import</button>
+      </form>
+      <p class="muted">Your database lives at <code>data/data.db</code> — back it up by copying that file.</p>
+    </div>
+  </aside>
+</div>
+{% endblock %}

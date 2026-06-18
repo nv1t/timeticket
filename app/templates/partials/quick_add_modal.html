@@ -1,0 +1,36 @@
+<div class="modal-backdrop" onclick="if(event.target===this)this.closest('#modal').innerHTML='';">
+  <div class="modal" role="dialog" aria-label="New task">
+    <div class="modal-head">
+      <h3>New task</h3>
+      <button class="icon-btn" title="Close (Esc)"
+              onclick="document.getElementById('modal').innerHTML='';">✕</button>
+    </div>
+
+    <form hx-post="{{ url_for('tasks.create') }}" hx-swap="none"
+          hx-on::after-request="if(event.detail.successful){
+              document.body.dispatchEvent(new CustomEvent('tasks-changed', {bubbles:true}));
+              document.getElementById('modal').innerHTML='';
+          }">
+      <input type="hidden" name="quick" value="1">
+      <input type="text" name="title" class="qa-input" autocomplete="off" required
+             placeholder='Buy milk #Groceries @errand p1 tomorrow ~30m'>
+      <p class="quick-hint muted">
+        <code>#project</code> · <code>@tag</code> · <code>p1–p4</code> priority ·
+        <code>~30m</code>/<code>~1h30m</code> estimate ·
+        dates like <code>today</code>, <code>fri</code>, <code>next week</code>,
+        <code>in 3 days</code>, <code>jul 1</code>
+      </p>
+      <div class="quick-add-row">
+        <input type="text" name="project" list="dl-projects" placeholder="Project" class="narrow-wide">
+        <input type="date" name="due_date" title="Schedule date (overrides parsed date)">
+        <input type="number" name="estimate_minutes" min="0" step="5" placeholder="Est. min" class="narrow">
+        <input type="text" name="tags" data-ac-tags placeholder="tags, comma,separated" class="narrow-wide">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost"
+                onclick="document.getElementById('modal').innerHTML='';">Cancel</button>
+        <button class="primary" type="submit">Add task</button>
+      </div>
+    </form>
+  </div>
+</div>

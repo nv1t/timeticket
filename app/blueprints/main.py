@@ -1,0 +1,203 @@
+"""Landing pages, settings, and JSON data portability."""
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from flask import (
+    Blueprint,
+    Response,
+    json,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+
+from ..extensions import db
+from ..models import (
+    DEFAULT_SETTINGS,
+    PomodoroSession,
+    Project,
+    ProjectTemplate,
+    Setting,
+    Tag,
+    Task,
+    TimeEntry,
+    all_settings,
+    set_setting,
+    utcnow,
+)
+
+bp = Blueprint("main", __name__)
+
+
+def _running_entry() -> TimeEntry | None:
+    return TimeEntry.query.filter(TimeEntry.end_at.is_(None)).first()
+
+
+@bp.get("/")
+def index():
+    """Today / planner view — the default landing page."""
+    from .tasks import planner_context
+
+    projects = Project.query.order_by(Project.name).all()
+    tags = Tag.query.order_by(Tag.name).all()
+    return render_template(
+        "index.html",
+        projects=projects,
+        tags=tags,
+        **planner_context(),
+    )
+
+
+@bp.get("/shortcuts")
+def shortcuts():
+    """Keyboard-shortcuts help overlay."""
+    return render_template("partials/shortcuts_modal.html")
+
+
+@bp.get("/settings")
+def settings_page():
+    return render_template("settings.html", values=all_settings())
+
+
+@bp.post("/settings")
+def settings_save():
+    for key in DEFAULT_SETTINGS:
+        if key in request.form:
+            set_setting(key, request.form[key])
+    # checkboxes (absent in the form when unchecked)
+    set_setting("pomodoro_auto_start", "1" if request.form.get("pomodoro_auto_start") else "0")
+    set_setting("link_timer_pomodoro", "1" if request.form.get("link_timer_pomodoro") else "0")
+    set_setting("pomodoro_sound", "1" if request.form.get("pomodoro_sound") else "0")
+    db.session.commit()
+    return redirect(url_for("main.settings_page"))
+
+
+@bp.post("/settings/theme")
+def settings_theme():
+    """Quick theme toggle from the header (htmx)."""
+    theme = request.form.get("theme", "dark")
+    set_setting("theme", "light" if theme == "dark" else "dark")
+    db.session.commit()
+    resp = Response("", status=204)
+    resp.headers["HX-Refresh"] = "true"
+    return resp
+
+
+# ---------------------------------------------------------------- export
+
+@bp.get("/export.json")
+def export_json():
+    payload = {
+        "version": 1,
+        "exported_at": utcnow().isoformat() + "Z",
+        "settings": all_settings(),
+        "projects": [p.to_dict() for p in Project.query.all()],
+        "tags": [t.to_dict() for t in Tag.query.all()],
+        "tasks": [t.to_dict() for t in Task.query.all()],
+        "time_entries": [e.to_dict() for e in TimeEntry.query.all()],
+        "pomodoro_sessions": [s.to_dict() for s in PomodoroSession.query.all()],
+        "templates": [t.to_dict() for t in ProjectTemplate.query.all()],
+    }
+    body = json.dumps(payload, indent=2)
+    return Response(
+        body,
+        mimetype="application/json",
+        headers={"Content-Disposition": "attachment; filename=timeticket-export.json"},
+    )
+
+
+# ---------------------------------------------------------------- import
+
+def _parse_dt(val):
+    if not val:
+        return None
+    return datetime.fromisoformat(val.replace("Z", "+00:00")).replace(tzinfo=None)
+
+
+def _parse_date(val):
+    if not val:
+        return None
+    return date.fromisoformat(val)
+
+
+@bp.post("/import")
+def import_json():
+    file = request.files.get("file")
+    if not file:
+        return redirect(url_for("main.settings_page"))
+    data = json.loads(file.read().decode("utf-8"))
+
+    # Wipe-and-replace import (full restore semantics).
+    PomodoroSession.query.delete()
+    TimeEntry.query.delete()
+    db.session.execute(db.text("DELETE FROM task_tags"))
+    Task.query.delete()
+    Tag.query.delete()
+    Project.query.delete()
+    ProjectTemplate.query.delete()
+    Setting.query.delete()
+    db.session.commit()
+
+    for t in data.get("templates", []):
+        db.session.add(
+            ProjectTemplate(id=t.get("id"), name=t["name"], content=t.get("content", ""))
+        )
+
+    for k, v in (data.get("settings") or {}).items():
+        set_setting(k, v)
+
+    for p in data.get("projects", []):
+        db.session.add(Project(id=p["id"], name=p["name"], color=p.get("color")))
+    for t in data.get("tags", []):
+        db.session.add(Tag(id=t["id"], name=t["name"], color=t.get("color")))
+    db.session.flush()
+
+    tag_by_id = {t.id: t for t in Tag.query.all()}
+    for t in data.get("tasks", []):
+        task = Task(
+            id=t["id"],
+            title=t["title"],
+            notes=t.get("notes", ""),
+            definition_of_done=t.get("definition_of_done", ""),
+            done=t.get("done", False),
+            priority=t.get("priority", 0),
+            estimate_minutes=t.get("estimate_minutes"),
+            due_date=_parse_date(t.get("due_date")),
+            scheduled_date=_parse_date(t.get("scheduled_date")),
+            sort_order=t.get("sort_order", 0),
+            archived=t.get("archived", False),
+            project_id=t.get("project_id"),
+            created_at=_parse_dt(t.get("created_at")),
+            completed_at=_parse_dt(t.get("completed_at")),
+        )
+        task.tags = [tag_by_id[tid] for tid in t.get("tag_ids", []) if tid in tag_by_id]
+        db.session.add(task)
+    db.session.flush()
+
+    for e in data.get("time_entries", []):
+        db.session.add(
+            TimeEntry(
+                id=e["id"],
+                task_id=e["task_id"],
+                start_at=_parse_dt(e.get("start_at")),
+                end_at=_parse_dt(e.get("end_at")),
+                note=e.get("note", ""),
+                source=e.get("source", "timer"),
+            )
+        )
+    for s in data.get("pomodoro_sessions", []):
+        db.session.add(
+            PomodoroSession(
+                id=s["id"],
+                task_id=s.get("task_id"),
+                kind=s.get("kind", "work"),
+                start_at=_parse_dt(s.get("start_at")),
+                end_at=_parse_dt(s.get("end_at")),
+                planned_seconds=s.get("planned_seconds", 1500),
+                completed=s.get("completed", False),
+            )
+        )
+    db.session.commit()
+    return redirect(url_for("main.index"))

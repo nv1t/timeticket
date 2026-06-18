@@ -1,0 +1,32 @@
+<div class="time-entries" id="entries-{{ task.id }}">
+  <table>
+    <tbody>
+      {% for e in entries %}
+      <tr>
+        <td>{{ e.start_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>{{ e.end_at.strftime('%H:%M') if e.end_at else '— running' }}</td>
+        <td>{{ e.duration_seconds | fmt_duration }}</td>
+        <td><span class="badge tag">{{ e.source }}</span></td>
+        <td>
+          <button class="link"
+                  hx-delete="{{ url_for('timers.delete_entry', entry_id=e.id) }}"
+                  hx-target="#entries-{{ task.id }}" hx-swap="outerHTML"
+                  hx-confirm="Delete entry?">🗑</button>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="muted">No time logged yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <form class="manual-entry"
+        hx-post="{{ url_for('timers.add_entry', task_id=task.id) }}"
+        hx-target="#entries-{{ task.id }}" hx-swap="outerHTML"
+        hx-on::after-request="this.reset()">
+    <input type="datetime-local" name="start_at" required title="Start">
+    <input type="datetime-local" name="end_at" title="End">
+    <input type="text" name="note" placeholder="note" class="narrow-wide">
+    <button class="primary small">Add manual</button>
+  </form>
+</div>

@@ -1,0 +1,30 @@
+<div id="tags-section">
+  <ul class="catalog">
+    {% for t in tags %}
+    <li class="catalog-row">
+      <form class="catalog-edit"
+            hx-post="{{ url_for('manage.update_tag', tag_id=t.id) }}"
+            hx-target="#tags-section" hx-swap="outerHTML">
+        <input type="color" name="color" value="{{ t.color }}" title="Color">
+        <input type="text" name="name" value="{{ t.name }}" aria-label="Tag name">
+        <span class="muted catalog-count">{{ t.tasks | length }}</span>
+        <button class="link" type="submit" title="Save">💾</button>
+      </form>
+      <button class="link danger-text" title="Delete"
+              hx-post="{{ url_for('manage.delete_tag', tag_id=t.id) }}"
+              hx-target="#tags-section" hx-swap="outerHTML"
+              hx-confirm="Delete tag “{{ t.name }}”? It is removed from all tasks.">🗑</button>
+    </li>
+    {% else %}
+    <li class="muted empty-hint">No tags yet.</li>
+    {% endfor %}
+  </ul>
+  <form class="catalog-add"
+        hx-post="{{ url_for('manage.create_tag') }}"
+        hx-target="#tags-section" hx-swap="outerHTML"
+        hx-on::after-request="this.reset(); this.querySelector('input[name=color]').value='#64748b';">
+    <input type="color" name="color" value="#64748b" title="Color">
+    <input type="text" name="name" placeholder="New tag…" required>
+    <button class="primary" type="submit">Add</button>
+  </form>
+</div>

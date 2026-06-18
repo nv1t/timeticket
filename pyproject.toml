@@ -1,0 +1,33 @@
+[project]
+name = "timeticket"
+version = "0.1.0"
+description = "Self-hosted todo app with built-in time tracking and Pomodoro."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "Flask>=3.0",
+    "Flask-SQLAlchemy>=3.1",
+    "Flask-Migrate>=4.0",
+    "SQLAlchemy>=2.0",
+    "alembic>=1.13",
+    "gunicorn>=21.2",
+    "python-dotenv>=1.0",
+    "Werkzeug>=3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.4",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

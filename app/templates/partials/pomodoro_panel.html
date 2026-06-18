@@ -1,0 +1,32 @@
+<div class="card pomodoro-card" id="pomodoro-card"
+     data-active="{{ '1' if session else '0' }}"
+     data-kind="{{ session.kind if session else '' }}"
+     data-planned="{{ session.planned_seconds if session else 0 }}">
+  <h2>🍅 Pomodoro</h2>
+
+  <div class="pomo-clock" id="pomo-clock">{{ '%02d:00' | format((session.planned_seconds // 60) if session else 25) }}</div>
+  <div class="pomo-kind" id="pomo-kind">{{ (session.kind | replace('_',' ') | title) if session else 'Ready' }}</div>
+
+  {% if session %}
+    <form hx-post="{{ url_for('pomodoro.stop') }}" hx-target="#pomodoro" hx-swap="innerHTML" class="inline">
+      <button class="danger" id="pomo-stop">⏹ Stop</button>
+    </form>
+    <form hx-post="{{ url_for('pomodoro.complete') }}" hx-target="#pomodoro" hx-swap="innerHTML" class="inline hidden" id="pomo-complete-form">
+      <button>Complete</button>
+    </form>
+  {% else %}
+    <form hx-post="{{ url_for('pomodoro.start') }}" hx-target="#pomodoro" hx-swap="innerHTML" class="pomo-start">
+      <select name="task_id">
+        <option value="">No task</option>
+        {% for t in tasks %}<option value="{{ t.id }}">{{ t.title[:40] }}</option>{% endfor %}
+      </select>
+      <div class="pomo-buttons">
+        <button name="kind" value="work" class="primary">Work</button>
+        <button name="kind" value="short_break">Short break</button>
+        <button name="kind" value="long_break">Long break</button>
+      </div>
+    </form>
+  {% endif %}
+
+  <p class="muted pomo-count">Completed today: <strong>{{ completed_today }}</strong> 🍅</p>
+</div>

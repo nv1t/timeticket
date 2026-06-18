@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid">
+  <section class="col-main">
+    <div class="card">
+      <div class="filters">
+        <input type="search" name="q" placeholder="Search tasks…  (press / )"
+               hx-get="{{ url_for('tasks.search') }}"
+               hx-trigger="input changed delay:250ms, search"
+               hx-target="#planner" hx-include="closest .filters">
+        <select name="status" hx-get="{{ url_for('tasks.search') }}"
+                hx-target="#planner" hx-include="closest .filters">
+          <option value="active">Active</option>
+          <option value="all">All</option>
+          <option value="done">Done</option>
+        </select>
+        <select name="project_id" hx-get="{{ url_for('tasks.search') }}"
+                hx-target="#planner" hx-include="closest .filters">
+          <option value="">All projects</option>
+          {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+        <button class="primary" title="New task (Space)"
+                hx-get="{{ url_for('tasks.quick_add_modal') }}" hx-target="#modal" hx-swap="innerHTML">
+          ＋ Add task
+        </button>
+      </div>
+
+      <div id="planner"
+           hx-get="{{ url_for('tasks.planner') }}"
+           hx-trigger="tasks-changed from:body"
+           hx-target="#planner" hx-swap="innerHTML">
+        {% include "partials/planner.html" %}
+      </div>
+    </div>
+  </section>
+
+  <aside class="col-side">
+    <div id="pomodoro" hx-get="{{ url_for('pomodoro.panel') }}"
+         hx-trigger="load, pomodoro-refresh from:body">
+      <div class="card"><p class="muted">Loading Pomodoro…</p></div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

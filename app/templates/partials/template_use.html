@@ -1,0 +1,20 @@
+<div class="modal-backdrop" onclick="if(event.target===this)this.closest('#modal').innerHTML='';">
+  <div class="modal" role="dialog" aria-label="Use template">
+    <div class="modal-head">
+      <h3>＋ New project from “{{ template.name }}”</h3>
+      <button class="icon-btn" title="Close (Esc)"
+              onclick="document.getElementById('modal').innerHTML='';">✕</button>
+    </div>
+    <p class="muted">This creates the project and adds {{ task_count }} task(s) to its backlog.</p>
+    <form hx-post="{{ url_for('manage.use_template', template_id=template.id) }}">
+      <label class="tmpl-label">Project name
+        <input type="text" name="project_name" value="{{ default_name }}" autofocus required>
+      </label>
+      <div class="modal-actions">
+        <button class="btn-ghost" type="button"
+                onclick="document.getElementById('modal').innerHTML='';">Cancel</button>
+        <button class="primary" type="submit">Create project</button>
+      </div>
+    </form>
+  </div>
+</div>

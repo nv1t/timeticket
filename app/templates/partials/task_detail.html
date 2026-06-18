@@ -1,0 +1,7 @@
+<div class="modal-backdrop" onclick="if(event.target===this)this.closest('#modal').innerHTML='';">
+  <div class="modal modal-wide" role="dialog" aria-label="Task details">
+    <div id="task-modal-body">
+      {% include "partials/task_detail_body.html" %}
+    </div>
+  </div>
+</div>

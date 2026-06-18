@@ -1,0 +1,5 @@
+{% for task in tasks %}
+  {% include "partials/task_item.html" %}
+{% else %}
+  <li class="empty muted">No tasks match.</li>
+{% endfor %}

@@ -1,0 +1,217 @@
+"""SQLAlchemy models for TimeTicket."""
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from .extensions import db
+
+
+def utcnow() -> datetime:
+    """Naive UTC timestamp (SQLite stores naive datetimes)."""
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+# Many-to-many: tasks <-> tags
+task_tags = db.Table(
+    "task_tags",
+    db.Column(
+        "task_id", db.Integer, db.ForeignKey("task.id", ondelete="CASCADE"), primary_key=True
+    ),
+    db.Column(
+        "tag_id", db.Integer, db.ForeignKey("tag.id", ondelete="CASCADE"), primary_key=True
+    ),
+)
+
+
+class Project(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False, unique=True)
+    color = db.Column(db.String(20), default="#4f46e5")
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+    tasks = db.relationship("Task", back_populates="project")
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "name": self.name, "color": self.color}
+
+
+class Tag(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(60), nullable=False, unique=True)
+    color = db.Column(db.String(20), default="#64748b")
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "name": self.name, "color": self.color}
+
+
+class Task(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(500), nullable=False)
+    notes = db.Column(db.Text, default="")  # description (markdown)
+    definition_of_done = db.Column(db.Text, default="")  # what "done" means
+    done = db.Column(db.Boolean, default=False, index=True)
+    priority = db.Column(db.Integer, default=0)  # 0 none,1 low,2 med,3 high
+    estimate_minutes = db.Column(db.Integer)  # time budget
+    due_date = db.Column(db.Date)
+    scheduled_date = db.Column(db.Date)
+    sort_order = db.Column(db.Integer, default=0)
+    archived = db.Column(db.Boolean, default=False, index=True)
+
+    project_id = db.Column(db.Integer, db.ForeignKey("project.id"))
+
+    created_at = db.Column(db.DateTime, default=utcnow)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+    completed_at = db.Column(db.DateTime)
+
+    project = db.relationship("Project", back_populates="tasks")
+    tags = db.relationship("Tag", secondary=task_tags, backref="tasks")
+    time_entries = db.relationship(
+        "TimeEntry", back_populates="task", cascade="all, delete-orphan"
+    )
+
+    @property
+    def tracked_seconds(self) -> int:
+        total = 0
+        for e in self.time_entries:
+            total += e.duration_seconds
+        return total
+
+    @property
+    def tracked_minutes(self) -> int:
+        return self.tracked_seconds // 60
+
+    @property
+    def has_running_timer(self) -> bool:
+        return any(e.end_at is None for e in self.time_entries)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "notes": self.notes,
+            "definition_of_done": self.definition_of_done,
+            "done": self.done,
+            "priority": self.priority,
+            "estimate_minutes": self.estimate_minutes,
+            "due_date": self.due_date.isoformat() if self.due_date else None,
+            "scheduled_date": self.scheduled_date.isoformat() if self.scheduled_date else None,
+            "sort_order": self.sort_order,
+            "archived": self.archived,
+            "project_id": self.project_id,
+            "tag_ids": [t.id for t in self.tags],
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+        }
+
+
+class TimeEntry(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    task_id = db.Column(db.Integer, db.ForeignKey("task.id", ondelete="CASCADE"), index=True)
+    start_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    end_at = db.Column(db.DateTime)  # NULL == currently running
+    note = db.Column(db.String(500), default="")
+    source = db.Column(db.String(20), default="timer")  # timer | manual | pomodoro
+
+    task = db.relationship("Task", back_populates="time_entries")
+
+    @property
+    def running(self) -> bool:
+        return self.end_at is None
+
+    @property
+    def duration_seconds(self) -> int:
+        end = self.end_at or utcnow()
+        start = self.start_at
+        # Stored as naive UTC; normalise for subtraction.
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=UTC)
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=UTC)
+        return max(0, int((end - start).total_seconds()))
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "task_id": self.task_id,
+            "start_at": self.start_at.isoformat() if self.start_at else None,
+            "end_at": self.end_at.isoformat() if self.end_at else None,
+            "note": self.note,
+            "source": self.source,
+        }
+
+
+class PomodoroSession(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    task_id = db.Column(db.Integer, db.ForeignKey("task.id"))
+    kind = db.Column(db.String(20), default="work")  # work | short_break | long_break
+    start_at = db.Column(db.DateTime, default=utcnow)
+    end_at = db.Column(db.DateTime)
+    planned_seconds = db.Column(db.Integer, default=1500)
+    completed = db.Column(db.Boolean, default=False)
+
+    task = db.relationship("Task")
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "task_id": self.task_id,
+            "kind": self.kind,
+            "start_at": self.start_at.isoformat() if self.start_at else None,
+            "end_at": self.end_at.isoformat() if self.end_at else None,
+            "planned_seconds": self.planned_seconds,
+            "completed": self.completed,
+        }
+
+
+class ProjectTemplate(db.Model):
+    """A reusable, markdown-defined set of tasks for spinning up a project."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    content = db.Column(db.Text, default="")  # markdown template body
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "name": self.name, "content": self.content}
+
+
+class Setting(db.Model):
+    """Single-row key/value settings store."""
+
+    key = db.Column(db.String(60), primary_key=True)
+    value = db.Column(db.String(200))
+
+
+DEFAULT_SETTINGS = {
+    "pomodoro_work_minutes": "25",
+    "pomodoro_short_break_minutes": "5",
+    "pomodoro_long_break_minutes": "15",
+    "pomodoro_long_break_interval": "4",
+    "pomodoro_auto_start": "0",
+    "link_timer_pomodoro": "1",
+    "pomodoro_sound": "1",
+    "theme": "dark",
+}
+
+
+def get_setting(key: str) -> str | None:
+    row = db.session.get(Setting, key)
+    if row is not None:
+        return row.value
+    return DEFAULT_SETTINGS.get(key)
+
+
+def set_setting(key: str, value: str) -> None:
+    row = db.session.get(Setting, key)
+    if row is None:
+        row = Setting(key=key, value=str(value))
+        db.session.add(row)
+    else:
+        row.value = str(value)
+
+
+def all_settings() -> dict:
+    merged = dict(DEFAULT_SETTINGS)
+    for row in Setting.query.all():
+        merged[row.key] = row.value
+    return merged

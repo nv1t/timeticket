@@ -1,0 +1,37 @@
+<div class="modal-backdrop" onclick="if(event.target===this)this.closest('#modal').innerHTML='';">
+  <div class="modal modal-wide" role="dialog" aria-label="Edit template">
+    <div class="modal-head">
+      <h3>{{ 'New template' if is_new else 'Edit template' }}</h3>
+      <button class="icon-btn" title="Close (Esc)"
+              onclick="document.getElementById('modal').innerHTML='';">✕</button>
+    </div>
+
+    <form hx-post="{{ url_for('manage.create_template') if is_new else url_for('manage.update_template', template_id=template.id) }}"
+          hx-target="#templates-section" hx-swap="outerHTML"
+          hx-on::after-request="if(event.detail.successful){document.getElementById('modal').innerHTML='';}">
+      <label class="tmpl-label">Template name
+        <input type="text" name="name" value="{{ template.name }}" placeholder="e.g. Client onboarding" required>
+      </label>
+      <label class="tmpl-label">Tasks (markdown)
+        <textarea name="content" rows="12" class="tmpl-textarea" spellcheck="false">{{ template.content }}</textarea>
+      </label>
+      <details class="tmpl-help">
+        <summary>Format help</summary>
+        <pre># Project name
+
+- [ ] Task title @tag p1 ~30m
+  desc: optional description
+  dod: optional definition of done
+- [ ] Another task @urgent</pre>
+        <p class="muted">First <code>#</code> heading = default project name.
+        Per task: <code>@tag</code>, <code>p1</code>–<code>p4</code>, <code>~30m</code>/<code>~1h30m</code>;
+        indented <code>desc:</code> / <code>dod:</code> add details.</p>
+      </details>
+      <div class="modal-actions">
+        <button class="btn-ghost" type="button"
+                onclick="document.getElementById('modal').innerHTML='';">Cancel</button>
+        <button class="primary" type="submit">Save template</button>
+      </div>
+    </form>
+  </div>
+</div>

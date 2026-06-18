@@ -1,0 +1,32 @@
+"""Environment-variable based configuration."""
+import os
+
+
+def _bool(name: str, default: bool = False) -> bool:
+    val = os.environ.get(name)
+    if val is None:
+        return default
+    return val.strip().lower() in {"1", "true", "yes", "on"}
+
+
+class Config:
+    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-insecure-change-me")
+
+    # Where SQLite lives. In Docker this is a mounted volume.
+    DATA_DIR = os.environ.get("DATA_DIR", os.path.join(os.getcwd(), "data"))
+    SQLALCHEMY_DATABASE_URI = os.environ.get(
+        "DATABASE_URL"
+    ) or "sqlite:///" + os.path.join(DATA_DIR, "data.db")
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+        # Allow the gunicorn workers / live-timer polling to share the file.
+        "connect_args": {"check_same_thread": False},
+    }
+
+    # Optional auth. If AUTH_PASSWORD is set, the app requires login.
+    AUTH_PASSWORD = os.environ.get("AUTH_PASSWORD")
+    AUTH_USERNAME = os.environ.get("AUTH_USERNAME", "admin")
+
+    # Reverse-proxy subpath support, e.g. APPLICATION_ROOT=/timeticket
+    APPLICATION_ROOT = os.environ.get("APPLICATION_ROOT", "/")

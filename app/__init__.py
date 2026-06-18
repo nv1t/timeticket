@@ -1,0 +1,145 @@
+"""TimeTicket application factory."""
+from __future__ import annotations
+
+import os
+
+from flask import Flask, jsonify, redirect, request, session, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+from .config import Config
+from .extensions import db, migrate
+
+
+def create_app(config_object: type[Config] = Config) -> Flask:
+    app = Flask(__name__)
+    app.config.from_object(config_object)
+
+    os.makedirs(app.config["DATA_DIR"], exist_ok=True)
+
+    # Trust reverse-proxy headers (Traefik/Caddy/nginx).
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    from . import models  # noqa: F401  (register models)
+    from .blueprints import auth, main, manage, pomodoro, reports, tasks, timers
+
+    app.register_blueprint(main.bp)
+    app.register_blueprint(auth.bp)
+    app.register_blueprint(tasks.bp)
+    app.register_blueprint(timers.bp)
+    app.register_blueprint(pomodoro.bp)
+    app.register_blueprint(reports.bp)
+    app.register_blueprint(manage.bp)
+
+    _register_auth_gate(app)
+    _register_jinja_helpers(app)
+
+    # Create tables on first run. Migrations (alembic) handle upgrades.
+    # Skipped while generating migrations so autogenerate sees an empty DB.
+    if os.environ.get("TIMETICKET_SKIP_CREATE") != "1":
+        with app.app_context():
+            _init_db()
+
+    @app.get("/healthz")
+    def healthz():
+        return jsonify(status="ok")
+
+    return app
+
+
+def _init_db() -> None:
+    """First-run schema creation + WAL, tolerant of multiple workers racing.
+
+    Each gunicorn worker runs the factory; ``create_all`` is not atomic across
+    processes, so two workers can both pass its existence check and then race on
+    CREATE TABLE. We only create when the schema is absent and swallow the
+    benign "already exists" error if we lose the race.
+    """
+    from sqlalchemy.exc import OperationalError
+
+    _enable_wal()
+    # create_all is idempotent (only builds missing tables), so it also picks
+    # up tables added in newer versions on an existing database.
+    try:
+        db.create_all()
+    except OperationalError as exc:  # another worker created it first
+        if "already exists" not in str(exc):
+            raise
+    _ensure_columns()
+
+
+def _ensure_columns() -> None:
+    """Add columns added in newer versions to an existing SQLite database.
+
+    The app creates the schema with ``create_all`` on first run; this brings
+    older databases up to date for simple additive columns without requiring a
+    manual ``flask db upgrade``.
+    """
+    from sqlalchemy import inspect
+
+    if db.engine.url.get_backend_name() != "sqlite":
+        return
+    inspector = inspect(db.engine)
+    if not inspector.has_table("task"):
+        return
+    existing = {c["name"] for c in inspector.get_columns("task")}
+    additions = {"definition_of_done": "TEXT DEFAULT ''"}
+    with db.engine.begin() as conn:
+        for column, ddl in additions.items():
+            if column not in existing:
+                conn.exec_driver_sql(f"ALTER TABLE task ADD COLUMN {column} {ddl}")
+
+
+def _enable_wal() -> None:
+    """Enable SQLite WAL mode for better read/write concurrency."""
+    if db.engine.url.get_backend_name() == "sqlite":
+        with db.engine.connect() as conn:
+            conn.exec_driver_sql("PRAGMA journal_mode=WAL;")
+            conn.exec_driver_sql("PRAGMA synchronous=NORMAL;")
+
+
+def _register_auth_gate(app: Flask) -> None:
+    @app.before_request
+    def require_login():
+        if not app.config.get("AUTH_PASSWORD"):
+            return None  # single-user, zero-auth mode
+        if request.endpoint in {"auth.login", "static", "main.healthz"}:
+            return None
+        if request.path in {"/healthz"}:
+            return None
+        if request.endpoint == "static":
+            return None
+        if session.get("authed"):
+            return None
+        return redirect(url_for("auth.login", next=request.path))
+
+
+def _register_jinja_helpers(app: Flask) -> None:
+    from datetime import date
+
+    from .models import Project, Tag, all_settings
+
+    @app.context_processor
+    def inject_globals():
+        settings = all_settings()
+        return {
+            "settings": settings,
+            "theme": settings.get("theme", "dark"),
+            "auth_enabled": bool(app.config.get("AUTH_PASSWORD")),
+            "today": date.today(),
+            "ac_projects": [p.name for p in Project.query.order_by(Project.name)],
+            "ac_tags": [t.name for t in Tag.query.order_by(Tag.name)],
+        }
+
+    @app.template_filter("fmt_duration")
+    def fmt_duration(seconds: int | None) -> str:
+        seconds = int(seconds or 0)
+        h, rem = divmod(seconds, 3600)
+        m, s = divmod(rem, 60)
+        if h:
+            return f"{h}h {m:02d}m"
+        if m:
+            return f"{m}m {s:02d}s"
+        return f"{s}s"

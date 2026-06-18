@@ -1,0 +1,21 @@
+<ul class="catalog" id="templates-section">
+  {% for t in templates %}
+  <li class="catalog-row template-row">
+    <span class="tmpl-name">{{ t.name }}</span>
+    <span class="tmpl-actions">
+      <button class="primary small" title="Create a project from this template"
+              hx-get="{{ url_for('manage.use_template_modal', template_id=t.id) }}"
+              hx-target="#modal" hx-swap="innerHTML">＋ Use</button>
+      <button class="link" title="Edit"
+              hx-get="{{ url_for('manage.edit_template_modal', template_id=t.id) }}"
+              hx-target="#modal" hx-swap="innerHTML">✎</button>
+      <button class="link danger-text" title="Delete"
+              hx-post="{{ url_for('manage.delete_template', template_id=t.id) }}"
+              hx-target="#templates-section" hx-swap="outerHTML"
+              hx-confirm="Delete template “{{ t.name }}”?">🗑</button>
+    </span>
+  </li>
+  {% else %}
+  <li class="muted empty-hint">No templates yet — create one to get started.</li>
+  {% endfor %}
+</ul>

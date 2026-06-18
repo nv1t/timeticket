@@ -1,0 +1,21 @@
+services:
+  timeticket:
+    build: .
+    image: timeticket:latest
+    container_name: timeticket
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # Generate one with: python -c "import secrets;print(secrets.token_hex(32))"
+      SECRET_KEY: "${SECRET_KEY:-please-change-me}"
+      DATA_DIR: /data
+      # Uncomment to require login on an exposed instance:
+      # AUTH_USERNAME: "admin"
+      # AUTH_PASSWORD: "change-me"
+      # APPLICATION_ROOT: "/"
+    volumes:
+      - timeticket-data:/data
+
+volumes:
+  timeticket-data:

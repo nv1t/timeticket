@@ -1,0 +1,49 @@
+<div class="modal-backdrop" onclick="if(event.target===this)this.closest('#modal').innerHTML='';">
+  <div class="modal" role="dialog" aria-label="Start working">
+    <div class="modal-head">
+      <h3>What are you working on?</h3>
+      <button class="icon-btn" title="Close"
+              onclick="document.getElementById('modal').innerHTML='';">✕</button>
+    </div>
+
+    {% if running %}
+      <p class="muted">Currently running: <strong>{{ running.task.title }}</strong> — picking another switches the timer.</p>
+    {% endif %}
+
+    <p class="picker-label">Planned for today</p>
+    {% if today_tasks %}
+      <ul class="picker-list">
+        {% for t in today_tasks %}
+        <li>
+          <span class="picker-title">{{ t.title }}</span>
+          <span class="picker-meta muted">⏱ {{ t.tracked_seconds | fmt_duration }}{% if t.estimate_minutes %} / {{ t.estimate_minutes }}m{% endif %}</span>
+          <button class="primary small"
+                  hx-post="{{ url_for('timers.start', task_id=t.id) }}?view=planner"
+                  hx-target="#planner" hx-swap="innerHTML"
+                  hx-on::after-request="document.getElementById('modal').innerHTML='';">▶ Start</button>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Nothing planned for today yet — pick one from the backlog below.</p>
+    {% endif %}
+
+    {% if backlog_tasks %}
+    <details class="picker-backlog">
+      <summary>From the backlog ({{ backlog_tasks | length }})</summary>
+      <ul class="picker-list">
+        {% for t in backlog_tasks %}
+        <li>
+          <span class="picker-title">{{ t.title }}</span>
+          <button class="small"
+                  hx-post="{{ url_for('timers.start', task_id=t.id) }}?view=planner&plan=1"
+                  hx-target="#planner" hx-swap="innerHTML"
+                  hx-on::after-request="document.getElementById('modal').innerHTML='';"
+                  title="Plan for today and start the timer">▶ Start &amp; plan today</button>
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+</div>
