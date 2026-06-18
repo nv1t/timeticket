@@ -32,6 +32,17 @@
     </label>
     <label>Due<input type="date" name="due_date" value="{{ task.due_date.isoformat() if task.due_date else '' }}"></label>
     <label>Scheduled<input type="date" name="scheduled_date" value="{{ task.scheduled_date.isoformat() if task.scheduled_date else '' }}"></label>
+    <label>🔁 Repeat
+      <select name="recurrence">
+        {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly')] %}
+          <option value="{{ v }}" {{ 'selected' if (task.recurrence or '') == v }}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>🔔 Remind at
+      <input type="datetime-local" name="reminder_at"
+             value="{{ task.reminder_at.strftime('%Y-%m-%dT%H:%M') if task.reminder_at else '' }}">
+    </label>
     <label>Tags<input type="text" name="tags" data-ac-tags value="{{ task.tags | map(attribute='name') | join(', ') }}"></label>
   </div>
   <div class="modal-actions">

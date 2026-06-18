@@ -1,3 +1,4 @@
+{% from "partials/_icons.html" import icon %}
 <li class="task {{ 'done' if task.done else '' }} prio-{{ task.priority }}"
     id="task-{{ task.id }}" data-id="{{ task.id }}">
   <div class="task-row">
@@ -10,15 +11,18 @@
     <div class="task-main">
       <div class="task-title-line">
         <span class="task-title"
-              hx-get="{{ url_for('tasks.detail', task_id=task.id) }}"
-              hx-target="#modal" hx-swap="innerHTML">{{ task.title }}</span>
+              data-detail="{{ url_for('tasks.detail', task_id=task.id) }}"
+              data-rename="{{ url_for('tasks.rename', task_id=task.id) }}"
+              title="Click to open · double-click to rename">{{ task.title }}</span>
         {% if task.notes or task.definition_of_done %}<span class="has-notes" title="Has details">📝</span>{% endif %}
+        {% if task.recurrence %}<span class="has-notes" title="Repeats {{ task.recurrence }}">🔁</span>{% endif %}
+        {% if task.reminder_at %}<span class="has-notes" title="Reminder {{ task.reminder_at.strftime('%b %-d %H:%M') }}">🔔</span>{% endif %}
         {% if task.priority %}<span class="badge prio">P{{ task.priority }}</span>{% endif %}
-        {% if task.project %}<span class="badge badge-link" style="background:{{ task.project.color }}"
+        {% if task.project %}<span class="badge proj badge-link"
               title="Filter by {{ task.project.name }}"
               hx-get="{{ url_for('tasks.search', project_id=task.project.id) }}"
-              hx-target="#planner" hx-swap="innerHTML">{{ task.project.name }}</span>{% endif %}
-        {% for tag in task.tags %}<span class="badge tag badge-link" style="border-color:{{ tag.color }}"
+              hx-target="#planner" hx-swap="innerHTML"><span class="pdot" style="background:{{ task.project.color }}"></span>{{ task.project.name }}</span>{% endif %}
+        {% for tag in task.tags %}<span class="badge tag badge-link"
               title="Filter by {{ tag.name }}"
               hx-get="{{ url_for('tasks.search', tag_id=tag.id) }}"
               hx-target="#planner" hx-swap="innerHTML">{{ tag.name }}</span>{% endfor %}
@@ -39,19 +43,19 @@
       {% set is_running = running and running.task_id == task.id %}
       {% if is_running %}
         <form hx-post="{{ url_for('timers.stop') }}" hx-target="#task-{{ task.id }}" hx-swap="outerHTML" class="inline">
-          <button class="timer-btn running" title="Stop timer">⏹</button>
+          <button class="timer-btn running" title="Stop timer">{{ icon('stop') }}</button>
         </form>
       {% else %}
         <form hx-post="{{ url_for('timers.start', task_id=task.id) }}" hx-target="#task-{{ task.id }}" hx-swap="outerHTML" class="inline">
-          <button class="timer-btn" title="Start timer">▶</button>
+          <button class="timer-btn" title="Start timer">{{ icon('play') }}</button>
         </form>
       {% endif %}
       <button class="icon-btn" title="Schedule on a day"
               hx-get="{{ url_for('tasks.schedule_modal', task_id=task.id) }}"
-              hx-target="#modal" hx-swap="innerHTML">📅</button>
+              hx-target="#modal" hx-swap="innerHTML">{{ icon('calendar') }}</button>
       <button class="icon-btn" title="Details"
               hx-get="{{ url_for('tasks.detail', task_id=task.id) }}"
-              hx-target="#modal" hx-swap="innerHTML">⋯</button>
+              hx-target="#modal" hx-swap="innerHTML">{{ icon('more') }}</button>
     </div>
   </div>
 </li>

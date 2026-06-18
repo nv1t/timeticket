@@ -57,6 +57,8 @@ class Task(db.Model):
     scheduled_date = db.Column(db.Date)
     sort_order = db.Column(db.Integer, default=0)
     archived = db.Column(db.Boolean, default=False, index=True)
+    recurrence = db.Column(db.String(20), default="")  # "" | daily | weekly | monthly
+    reminder_at = db.Column(db.DateTime)  # optional reminder time
 
     project_id = db.Column(db.Integer, db.ForeignKey("project.id"))
 
@@ -98,6 +100,8 @@ class Task(db.Model):
             "scheduled_date": self.scheduled_date.isoformat() if self.scheduled_date else None,
             "sort_order": self.sort_order,
             "archived": self.archived,
+            "recurrence": self.recurrence,
+            "reminder_at": self.reminder_at.isoformat() if self.reminder_at else None,
             "project_id": self.project_id,
             "tag_ids": [t.id for t in self.tags],
             "created_at": self.created_at.isoformat() if self.created_at else None,

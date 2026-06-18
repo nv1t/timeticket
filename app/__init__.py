@@ -83,7 +83,11 @@ def _ensure_columns() -> None:
         return
     inspector = inspect(db.engine)
     additions = {
-        "task": {"definition_of_done": "TEXT DEFAULT ''"},
+        "task": {
+            "definition_of_done": "TEXT DEFAULT ''",
+            "recurrence": "VARCHAR(20) DEFAULT ''",
+            "reminder_at": "DATETIME",
+        },
         "project": {"archived": "BOOLEAN DEFAULT 0"},
     }
     with db.engine.begin() as conn:

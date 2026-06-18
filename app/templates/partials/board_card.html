@@ -1,0 +1,16 @@
+<li class="board-card {{ 'done' if task.done }} prio-{{ task.priority }}" data-id="{{ task.id }}">
+  <div class="board-card-title"
+       hx-get="{{ url_for('tasks.detail', task_id=task.id) }}"
+       hx-target="#modal" hx-swap="innerHTML">{{ task.title }}</div>
+  <div class="board-card-badges">
+    {% if task.priority %}<span class="badge prio">P{{ task.priority }}</span>{% endif %}
+    {% if task.project %}<span class="badge proj"><span class="pdot" style="background:{{ task.project.color }}"></span>{{ task.project.name }}</span>{% endif %}
+    {% for tag in task.tags %}<span class="badge tag">{{ tag.name }}</span>{% endfor %}
+    {% if task.recurrence %}<span title="Repeats {{ task.recurrence }}">🔁</span>{% endif %}
+    {% if task.reminder_at %}<span title="Reminder">🔔</span>{% endif %}
+  </div>
+  <div class="board-card-meta">
+    ⏱ {{ task.tracked_seconds | fmt_duration }}{% if task.estimate_minutes %} / {{ task.estimate_minutes }}m{% endif %}
+    {% if task.due_date %}<span class="meta-due {{ 'overdue' if task.due_date < today else ('due-today' if task.due_date == today) }}"> · 📅 {{ task.due_date.isoformat() }}</span>{% endif %}
+  </div>
+</li>

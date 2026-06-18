@@ -47,6 +47,32 @@ class ParsedQuickAdd:
     priority: int | None = None
     estimate_minutes: int | None = None
     due_date: date | None = None
+    recurrence: str = ""
+
+
+def _extract_recurrence(text: str) -> tuple[str, str]:
+    """Pull a recurrence phrase, return (text_without_it, recurrence).
+
+    'every day'/'daily' -> daily, 'every week'/'weekly' -> weekly,
+    'every month'/'monthly' -> monthly. 'every monday' -> weekly (the weekday
+    is left in the text so the date parser schedules the first occurrence).
+    """
+    patterns = [
+        (r"\bevery\s+day\b|\bdaily\b", "daily", True),
+        (r"\bevery\s+week\b|\bweekly\b", "weekly", True),
+        (r"\bevery\s+month\b|\bmonthly\b", "monthly", True),
+        (r"\bevery\s+(?=(?:mon|tue|wed|thu|fri|sat|sun))", "weekly", False),
+    ]
+    for pattern, rec, strip_all in patterns:
+        m = re.search(pattern, text, flags=re.IGNORECASE)
+        if not m:
+            continue
+        if strip_all:
+            text = (text[: m.start()] + " " + text[m.end():]).strip()
+        else:  # drop just the word "every", keep the weekday for date parsing
+            text = (text[: m.start()] + " " + text[m.end():]).strip()
+        return re.sub(r"\s{2,}", " ", text).strip(), rec
+    return text, ""
 
 
 def _next_weekday(today: date, target: int) -> date:
@@ -148,7 +174,8 @@ def parse_quick_add(text: str, today: date | None = None) -> ParsedQuickAdd:
     text = take_quoted("#", lambda v: setattr(result, "project", v))
     text = take_quoted("@", result.tags.append)
 
-    # 2. Natural-language due date (no sigil), removed from the text.
+    # 2. Recurrence ("every week", "daily", "every monday"), then the date.
+    text, result.recurrence = _extract_recurrence(text)
     text, result.due_date = _extract_dates(text, today)
 
     # 3. Token pass for the sigil/short tokens.

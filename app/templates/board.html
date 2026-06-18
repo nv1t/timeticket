@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Board</h1>
+    <p class="muted page-sub">Drag cards between columns to reschedule or complete.</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn-ghost" href="{{ url_for('main.index') }}">☰ List view</a>
+  </div>
+</div>
+
+<div id="board">
+  {% include "partials/board.html" %}
+</div>
+{% endblock %}

@@ -7,6 +7,7 @@ from flask import (
     Blueprint,
     Response,
     json,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -76,6 +77,34 @@ def today_summary():
         pomodoros=pomodoros,
         completed=completed,
     )
+
+
+@bp.get("/reminders.json")
+def reminders_json():
+    """Pending task reminders for the client-side scheduler."""
+    tasks = (
+        Task.query.filter(
+            Task.archived.is_(False),
+            Task.done.is_(False),
+            Task.reminder_at.isnot(None),
+        )
+        .order_by(Task.reminder_at)
+        .all()
+    )
+    return jsonify(
+        [
+            {"id": t.id, "title": t.title, "at": t.reminder_at.isoformat()}
+            for t in tasks
+        ]
+    )
+
+
+@bp.get("/board")
+def board():
+    """Kanban board view of the planner buckets."""
+    from .tasks import planner_context
+
+    return render_template("board.html", **planner_context())
 
 
 @bp.get("/shortcuts")
@@ -197,6 +226,8 @@ def import_json():
             scheduled_date=_parse_date(t.get("scheduled_date")),
             sort_order=t.get("sort_order", 0),
             archived=t.get("archived", False),
+            recurrence=t.get("recurrence", ""),
+            reminder_at=_parse_dt(t.get("reminder_at")),
             project_id=t.get("project_id"),
             created_at=_parse_dt(t.get("created_at")),
             completed_at=_parse_dt(t.get("completed_at")),

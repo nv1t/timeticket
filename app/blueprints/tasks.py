@@ -1,15 +1,55 @@
 """Task CRUD, tags, and projects — htmx partial responses."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+import calendar
+from datetime import date, datetime, timedelta
 
-from flask import Blueprint, abort, make_response, render_template, request
+from flask import Blueprint, abort, make_response, render_template, request, url_for
 
 from ..extensions import db
 from ..models import Project, Tag, Task, TimeEntry, utcnow
 from ..quickparse import parse_quick_add
 
 bp = Blueprint("tasks", __name__, url_prefix="/tasks")
+
+
+def _parse_dt_local(val: str | None):
+    """Parse a datetime-local input (naive)."""
+    if not val:
+        return None
+    try:
+        return datetime.fromisoformat(val)
+    except ValueError:
+        return None
+
+
+def _add_months(d: date, n: int) -> date:
+    m = d.month - 1 + n
+    y = d.year + m // 12
+    m = m % 12 + 1
+    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
+
+
+def _next_occurrence(base: date, recurrence: str) -> date | None:
+    """Next date for a recurring task, never in the past."""
+    today = date.today()
+    base = base or today
+
+    def step(d):
+        if recurrence == "daily":
+            return d + timedelta(days=1)
+        if recurrence == "weekly":
+            return d + timedelta(weeks=1)
+        if recurrence == "monthly":
+            return _add_months(d, 1)
+        return None
+
+    nxt = step(base)
+    if nxt is None:
+        return None
+    while nxt <= today:  # don't schedule recurrences in the past
+        nxt = step(nxt)
+    return nxt
 
 
 def _tasks_changed(body="", status=200):
@@ -60,6 +100,11 @@ def planner_context() -> dict:
 def render_planner():
     """Render just the planner sections (for htmx swaps into #planner)."""
     return render_template("partials/planner.html", **planner_context())
+
+
+def render_board():
+    """Render the Kanban board columns (for swaps into #board)."""
+    return render_template("partials/board.html", **planner_context())
 
 
 def _parse_date(val: str | None):
@@ -161,6 +206,7 @@ def create():
     elif parsed and parsed.project:
         project_id = _get_or_create_project(parsed.project).id
 
+    recurrence = field("recurrence") or (parsed.recurrence if parsed else "") or ""
     task = Task(
         title=title,
         notes=request.form.get("notes", ""),
@@ -169,6 +215,8 @@ def create():
         due_date=due,
         scheduled_date=scheduled,
         estimate_minutes=estimate,
+        recurrence=recurrence,
+        reminder_at=_parse_dt_local(field("reminder_at")),
         project_id=project_id,
     )
 
@@ -228,6 +276,10 @@ def update(task_id: int):
         task.project_id = _get_or_create_project(name).id if name else None
     elif request.form.get("project_id"):
         task.project_id = int(request.form["project_id"])
+    if "recurrence" in request.form:
+        task.recurrence = request.form.get("recurrence", "")
+    if "reminder_at" in request.form:
+        task.reminder_at = _parse_dt_local(request.form.get("reminder_at"))
     if "tags" in request.form:
         _apply_tags(task, request.form.get("tags"))
     db.session.commit()
@@ -238,11 +290,36 @@ def update(task_id: int):
     return resp
 
 
+def _mark_done(task: Task):
+    """Complete a task; a recurring one spawns its next occurrence."""
+    if task.done:
+        return
+    task.done = True
+    task.completed_at = utcnow()
+    if task.recurrence:
+        clone = Task(
+            title=task.title,
+            notes=task.notes,
+            definition_of_done=task.definition_of_done,
+            priority=task.priority,
+            estimate_minutes=task.estimate_minutes,
+            project_id=task.project_id,
+            recurrence=task.recurrence,
+            scheduled_date=_next_occurrence(task.scheduled_date, task.recurrence),
+        )
+        clone.tags = list(task.tags)
+        task.recurrence = ""  # the completed instance is no longer recurring
+        db.session.add(clone)
+
+
 @bp.post("/<int:task_id>/toggle")
 def toggle(task_id: int):
     task = db.session.get(Task, task_id) or abort(404)
-    task.done = not task.done
-    task.completed_at = utcnow() if task.done else None
+    if task.done:
+        task.done = False
+        task.completed_at = None
+    else:
+        _mark_done(task)
     db.session.commit()
     # Refresh the planner so section counts and ordering stay correct.
     return render_planner()
@@ -263,6 +340,33 @@ def unarchive(task_id: int):
     task.archived = False
     db.session.commit()
     return _tasks_changed()
+
+
+@bp.post("/board/move")
+def board_move():
+    """Kanban drag: move tasks into a column (backlog/today/upcoming/done)."""
+    to = request.form.get("to")
+    ids = request.form.getlist("ids[]") or request.form.getlist("ids")
+    today = date.today()
+    for position, raw in enumerate(ids):
+        task = db.session.get(Task, int(raw))
+        if not task:
+            continue
+        task.sort_order = position
+        if to == "backlog":
+            task.done = False
+            task.scheduled_date = None
+        elif to == "today":
+            task.done = False
+            task.scheduled_date = today
+        elif to == "upcoming":
+            task.done = False
+            if not (task.scheduled_date and task.scheduled_date > today):
+                task.scheduled_date = today + timedelta(days=1)
+        elif to == "done":
+            _mark_done(task)  # spawns next occurrence for recurring tasks
+    db.session.commit()
+    return render_board()
 
 
 @bp.post("/<int:task_id>/plan-today")
@@ -378,7 +482,14 @@ def search():
 
     query = Task.query.filter_by(archived=False)
     if q:
-        query = query.filter(Task.title.ilike(f"%{q}%"))
+        like = f"%{q}%"
+        query = query.filter(
+            db.or_(
+                Task.title.ilike(like),
+                Task.notes.ilike(like),
+                Task.definition_of_done.ilike(like),
+            )
+        )
     if project_id:
         query = query.filter_by(project_id=int(project_id))
     if tag_id:
@@ -391,6 +502,74 @@ def search():
     tasks = query.order_by(Task.done, Task.sort_order, Task.id.desc()).all()
     return render_template(
         "partials/search_results.html", tasks=tasks, running=_running_entry()
+    )
+
+
+@bp.post("/<int:task_id>/rename")
+def rename(task_id: int):
+    """Inline title rename (double-click on a task)."""
+    task = db.session.get(Task, task_id) or abort(404)
+    title = (request.form.get("title") or "").strip()
+    if title:
+        task.title = title
+        db.session.commit()
+    return _tasks_changed()
+
+
+@bp.post("/bulk")
+def bulk():
+    """Apply an action to several selected tasks at once."""
+    action = request.form.get("action")
+    ids = request.form.getlist("ids[]") or request.form.getlist("ids")
+    today = date.today()
+    for raw in ids:
+        task = db.session.get(Task, int(raw))
+        if not task:
+            continue
+        if action == "done":
+            _mark_done(task)
+        elif action == "archive":
+            task.archived = True
+        elif action == "today":
+            task.done = False
+            task.scheduled_date = today
+        elif action == "backlog":
+            task.done = False
+            task.scheduled_date = None
+    db.session.commit()
+    return render_planner()
+
+
+# ------------------------------------------------------------ command palette
+
+@bp.get("/command.json")
+def command_search():
+    """Task matches for the ⌘K command palette."""
+    q = (request.args.get("q") or "").strip()
+    query = Task.query.filter_by(archived=False)
+    if q:
+        like = f"%{q}%"
+        query = query.filter(
+            db.or_(
+                Task.title.ilike(like),
+                Task.notes.ilike(like),
+                Task.definition_of_done.ilike(like),
+            )
+        )
+    tasks = query.order_by(Task.done, Task.id.desc()).limit(8).all()
+    from flask import jsonify
+
+    return jsonify(
+        [
+            {
+                "id": t.id,
+                "title": t.title,
+                "project": t.project.name if t.project else None,
+                "done": t.done,
+                "url": url_for("tasks.detail", task_id=t.id),
+            }
+            for t in tasks
+        ]
     )
 
 
