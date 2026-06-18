@@ -166,6 +166,30 @@
         onEnd: postReplan,
       });
     });
+    initBoardSortable();
+  }
+
+  // Kanban board: drag cards between columns to reschedule / complete.
+  function initBoardSortable() {
+    if (!window.Sortable) return;
+    document.querySelectorAll(".board-list").forEach(function (list) {
+      if (list._sortable) return;
+      list._sortable = new window.Sortable(list, {
+        group: "board", animation: 150, draggable: ".board-card",
+        onEnd: function (evt) {
+          var dest = evt.to;
+          var ids = Array.prototype.map.call(
+            dest.querySelectorAll(":scope > .board-card"), function (c) { return c.dataset.id; }
+          );
+          if (window.htmx && ROUTES.boardMove) {
+            window.htmx.ajax("POST", ROUTES.boardMove, {
+              values: { to: dest.dataset.col, "ids[]": ids },
+              target: "#board", swap: "innerHTML",
+            });
+          }
+        },
+      });
+    });
   }
 
   // ---- modal helpers + keyboard shortcuts ------------------------------
@@ -177,7 +201,8 @@
     if (!url || !window.htmx) return;
     var done = window.htmx.ajax("GET", url, { target: "#modal", swap: "innerHTML" });
     Promise.resolve(done).then(function () {
-      var input = document.querySelector("#modal input[type=text], #modal input:not([type=hidden])");
+      // focus the primary field of input-style modals (quick-add, schedule)
+      var input = document.querySelector("#modal .qa-input, #modal input[name=project_name], #modal input[autofocus]");
       if (input) input.focus();
     });
   }
@@ -202,9 +227,14 @@
   }
 
   document.addEventListener("keydown", function (e) {
-    // Escape always works: close a dialog, otherwise drop focus (leave search).
+    // ⌘K / Ctrl-K opens the command palette (works even while typing).
+    if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K")) {
+      e.preventDefault(); cmdkOpen(); return;
+    }
+    // Escape always works: close palette/dialog, otherwise drop focus.
     if (e.key === "Escape") {
-      if (modalOpen()) { closeModal(); e.preventDefault(); }
+      if (!document.getElementById("cmdk").classList.contains("hidden")) { cmdkClose(); e.preventDefault(); }
+      else if (modalOpen()) { closeModal(); e.preventDefault(); }
       else if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
       return;
     }
@@ -333,6 +363,210 @@
     });
   }
 
+  // ---- task reminders (browser notifications while a tab is open) ------
+  var remTimers = {};
+  function remFired() { try { return JSON.parse(localStorage.getItem("tt-fired-rem") || "[]"); } catch (e) { return []; } }
+  function remSaveFired(a) { localStorage.setItem("tt-fired-rem", JSON.stringify(a.slice(-300))); }
+  function fireReminder(r) {
+    var key = r.id + "|" + r.at, fired = remFired();
+    if (fired.indexOf(key) !== -1) return;
+    fired.push(key); remSaveFired(fired);
+    notify("🔔 " + r.title);
+    if (soundEnabled()) playAlarm("work");
+    var t = document.getElementById("toast");
+    if (t) { t.textContent = "🔔 " + r.title; t.classList.add("show"); setTimeout(function () { t.classList.remove("show"); }, 4000); }
+  }
+  function syncReminders() {
+    if (!ROUTES.reminders) return;
+    api(ROUTES.reminders).then(function (list) {
+      var now = Date.now(), fired = remFired();
+      list.forEach(function (r) {
+        var key = r.id + "|" + r.at;
+        if (fired.indexOf(key) !== -1) return;
+        var delay = new Date(r.at).getTime() - now;
+        if (delay <= 0) { fireReminder(r); }                  // due / overdue -> fire now
+        else if (delay <= 86400000 && !remTimers[key]) {      // within 24h -> schedule
+          remTimers[key] = setTimeout(function () { fireReminder(r); delete remTimers[key]; }, delay);
+        }
+      });
+    }).catch(function () {});
+  }
+
+  // ---- command palette (⌘K) --------------------------------------------
+  function cmdActions() {
+    return [
+      { label: "New task", run: function () { openModal(ROUTES.quickAdd); } },
+      { label: "Start working", run: function () { openModal(ROUTES.picker); } },
+      { label: "Go to Today", run: function () { location.assign(ROUTES.home); } },
+      { label: "Go to Board", run: function () { location.assign(ROUTES.board); } },
+      { label: "Go to Reports", run: function () { location.assign(ROUTES.reports); } },
+      { label: "Go to Manage", run: function () { location.assign(ROUTES.manage); } },
+      { label: "Go to Settings", run: function () { location.assign(ROUTES.settings); } },
+      { label: "Toggle theme", run: toggleTheme },
+      { label: "Keyboard shortcuts", run: function () { openModal(ROUTES.shortcuts); } },
+    ];
+  }
+  var cmdItems = [], cmdSel = 0, cmdToken = 0;
+  function cmdkEl() { return document.getElementById("cmdk"); }
+  function cmdkOpen() {
+    var box = cmdkEl(); box.classList.remove("hidden");
+    var input = document.getElementById("cmdk-input");
+    input.value = ""; input.focus();
+    cmdRender("");
+  }
+  function cmdkClose() { cmdkEl().classList.add("hidden"); }
+
+  function cmdItemHTML(it, i) {
+    var meta = it.type === "task" && it.project ? '<span class="cmdk-meta">' + esc(it.project) + "</span>" : "";
+    var tag = it.type === "action" ? '<span class="cmdk-tag">action</span>' : "";
+    return '<li class="cmdk-item' + (i === cmdSel ? " active" : "") + '" data-i="' + i + '">' +
+      '<span class="cmdk-label' + (it.done ? " done" : "") + '">' + esc(it.label) + "</span>" + meta + tag + "</li>";
+  }
+  function cmdSetGroups(groups) {
+    cmdItems = [];
+    var html = "";
+    groups.forEach(function (g) {
+      if (!g.items.length) return;
+      var key = g.key ? '<span class="cmdk-key">' + esc(g.key) + "</span>" : "";
+      html += '<li class="cmdk-group">' + esc(g.title) + key + "</li>";
+      g.items.forEach(function (it) { html += cmdItemHTML(it, cmdItems.length); cmdItems.push(it); });
+    });
+    document.getElementById("cmdk-results").innerHTML =
+      html || '<li class="cmdk-empty muted">No matches</li>';
+  }
+  function cmdPaintSel() {
+    document.querySelectorAll("#cmdk-results .cmdk-item").forEach(function (el) {
+      var on = parseInt(el.dataset.i, 10) === cmdSel;
+      el.classList.toggle("active", on);
+      if (on) el.scrollIntoView({ block: "nearest" });
+    });
+  }
+  // Filter language: ">" -> commands only, "#" -> tasks only, else both.
+  function cmdParse(raw) {
+    if (raw[0] === ">") return { mode: "commands", term: raw.slice(1).replace(/^\s+/, "") };
+    if (raw[0] === "#") return { mode: "tasks", term: raw.slice(1).replace(/^\s+/, "") };
+    return { mode: "all", term: raw };
+  }
+  function cmdRender(raw) {
+    var p = cmdParse(raw), ql = p.term.toLowerCase();
+    var actions = p.mode === "tasks" ? [] :
+      cmdActions().filter(function (a) { return a.label.toLowerCase().indexOf(ql) !== -1; })
+        .map(function (a) { return { type: "action", label: a.label, run: a.run }; });
+    cmdSel = 0;
+    cmdSetGroups([{ title: "Commands", key: ">", items: actions }]);  // show commands immediately
+    cmdPaintSel();
+    if (p.mode === "commands") return;                                // no task lookup needed
+    var token = ++cmdToken;
+    api(ROUTES.commandTasks + "?q=" + encodeURIComponent(p.term)).then(function (tasks) {
+      if (token !== cmdToken) return;  // stale response
+      var taskItems = tasks.map(function (t) {
+        return { type: "task", label: t.title, project: t.project, done: t.done, url: t.url };
+      });
+      cmdSel = 0;
+      cmdSetGroups([
+        { title: "Commands", key: ">", items: actions },
+        { title: "Tasks", key: "#", items: taskItems },
+      ]);
+      cmdPaintSel();
+    }).catch(function () {});
+  }
+  function cmdExec(i) {
+    var it = cmdItems[i]; if (!it) return;
+    cmdkClose();
+    if (it.type === "action") it.run();
+    else openModal(it.url);
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    var input = document.getElementById("cmdk-input");
+    if (!input) return;
+    var deb;
+    input.addEventListener("input", function () { clearTimeout(deb); deb = setTimeout(function () { cmdRender(input.value); }, 120); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { cmdSel = Math.min(cmdItems.length - 1, cmdSel + 1); cmdPaintSel(); e.preventDefault(); }
+      else if (e.key === "ArrowUp") { cmdSel = Math.max(0, cmdSel - 1); cmdPaintSel(); e.preventDefault(); }
+      else if (e.key === "Enter") { cmdExec(cmdSel); e.preventDefault(); }
+    });
+    document.getElementById("cmdk-results").addEventListener("mousedown", function (e) {
+      var li = e.target.closest(".cmdk-item"); if (li) { e.preventDefault(); cmdExec(parseInt(li.dataset.i, 10)); }
+    });
+    cmdkEl().addEventListener("mousedown", function (e) { if (e.target === cmdkEl()) cmdkClose(); });
+  });
+
+  // ---- inline rename (double-click a task title) -----------------------
+  var titleClickTimer = null;
+  document.body.addEventListener("click", function (e) {
+    var title = e.target.closest(".task-title");
+    if (!title || !title.dataset.detail || e.ctrlKey || e.metaKey) return;
+    clearTimeout(titleClickTimer);
+    var url = title.dataset.detail;
+    titleClickTimer = setTimeout(function () { openModal(url); }, 200);  // let dblclick cancel
+  });
+  document.body.addEventListener("dblclick", function (e) {
+    var title = e.target.closest(".task-title");
+    if (!title || !title.dataset.rename) return;
+    clearTimeout(titleClickTimer);
+    startRename(title);
+  });
+  function startRename(title) {
+    if (title._editing) return;
+    title._editing = true;
+    var orig = title.textContent, url = title.dataset.rename, done = false;
+    var input = document.createElement("input");
+    input.type = "text"; input.value = orig; input.className = "inline-edit";
+    title.replaceWith(input); input.focus(); input.select();
+    function commit(save) {
+      if (done) return; done = true;
+      var v = input.value.trim();
+      if (save && v && v !== orig && window.htmx) {
+        window.htmx.ajax("POST", url, { values: { title: v }, swap: "none" });  // planner reloads via tasks-changed
+      } else {
+        input.replaceWith(title); title.textContent = orig; title._editing = false;
+      }
+    }
+    input.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); commit(true); }
+      else if (ev.key === "Escape") { ev.preventDefault(); commit(false); }
+    });
+    input.addEventListener("blur", function () { commit(false); });
+  }
+
+  // ---- bulk select (Ctrl/Cmd-click) ------------------------------------
+  var selectedIds = new Set();
+  function refreshBulkBar() {
+    var bar = document.getElementById("bulk-bar");
+    document.getElementById("bulk-n").textContent = selectedIds.size;
+    bar.classList.toggle("hidden", selectedIds.size === 0);
+  }
+  function applySelection() {
+    document.querySelectorAll("#planner .task").forEach(function (li) {
+      li.classList.toggle("selected", selectedIds.has(li.dataset.id));
+    });
+  }
+  document.addEventListener("click", function (e) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    var li = e.target.closest("#planner .task");
+    if (!li) return;
+    e.preventDefault(); e.stopPropagation();
+    var id = li.dataset.id;
+    if (selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+    li.classList.toggle("selected");
+    refreshBulkBar();
+  }, true);
+  document.addEventListener("DOMContentLoaded", function () {
+    var bar = document.getElementById("bulk-bar");
+    if (!bar) return;
+    bar.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-bulk]"); if (!b) return;
+      var action = b.dataset.bulk;
+      if (action === "clear") { selectedIds.clear(); applySelection(); refreshBulkBar(); return; }
+      var ids = Array.from(selectedIds);
+      if (ids.length && window.htmx) {
+        window.htmx.ajax("POST", ROUTES.bulk, { values: { action: action, "ids[]": ids }, target: "#planner", swap: "innerHTML" });
+      }
+      selectedIds.clear(); refreshBulkBar();
+    });
+  });
+
   // ---- pomodoro collapse (persisted) -----------------------------------
   function applyPomoCollapse() {
     var card = document.getElementById("pomodoro-card");
@@ -350,11 +584,14 @@
   function boot() {
     pomo._fired = false;
     syncTimer(); syncPomo(); initSortable(); initTagAutocomplete(); applyPomoCollapse();
+    syncReminders();
     if ("Notification" in window && Notification.permission === "default") {
       Notification.requestPermission();
     }
   }
   document.addEventListener("DOMContentLoaded", boot);
+  setInterval(syncReminders, 120000);                              // re-check reminders
+  document.body.addEventListener("tasks-changed", syncReminders);  // after edits
 
   // After any htmx swap, state may have changed (timer started/stopped,
   // pomodoro panel re-rendered) — resync.
@@ -365,7 +602,7 @@
       syncPomo();
       applyPomoCollapse();
     }
-    if (evt.target && evt.target.id === "planner") { kbIndex = -1; }
+    if (evt.target && evt.target.id === "planner") { kbIndex = -1; applySelection(); refreshBulkBar(); }
     initSortable();
     initTagAutocomplete(evt.target || document);
   });

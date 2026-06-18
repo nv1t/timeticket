@@ -12,29 +12,37 @@
       shortcuts: "{{ url_for('main.shortcuts') }}",
       home: "{{ url_for('main.index') }}",
       reports: "{{ url_for('reports.index') }}",
+      manage: "{{ url_for('manage.index') }}",
       settings: "{{ url_for('main.settings_page') }}",
-      themeToggle: "{{ url_for('main.settings_theme') }}"
+      themeToggle: "{{ url_for('main.settings_theme') }}",
+      reminders: "{{ url_for('main.reminders_json') }}",
+      board: "{{ url_for('main.board') }}",
+      boardMove: "{{ url_for('tasks.board_move') }}",
+      commandTasks: "{{ url_for('tasks.command_search') }}",
+      bulk: "{{ url_for('tasks.bulk') }}"
     };
   </script>
   <script src="{{ url_for('static', filename='htmx.min.js') }}" defer></script>
   <script src="{{ url_for('static', filename='sortable.min.js') }}" defer></script>
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
+{% from "partials/_icons.html" import icon %}
 <body data-pomodoro-sound="{{ settings.get('pomodoro_sound', '1') }}" data-density="{{ settings.get('density', 'comfortable') }}">
   <div class="app">
     <aside class="sidebar">
-      <a href="{{ url_for('main.index') }}" class="brand">⏱ <span class="brand-label">TimeTicket</span></a>
+      <a href="{{ url_for('main.index') }}" class="brand">{{ icon('clock', 'brand-ic') }}<span class="brand-label">TimeTicket</span></a>
 
       <button class="newtask-btn" title="New task (Space)"
               hx-get="{{ url_for('tasks.quick_add_modal') }}" hx-target="#modal" hx-swap="innerHTML">
-        <span class="plus">＋</span><span class="nav-label"> New task</span>
+        {{ icon('plus') }}<span class="nav-label">New task</span>
       </button>
 
       <nav class="side-nav">
-        <a href="{{ url_for('main.index') }}" class="nav-item {{ 'active' if request.endpoint == 'main.index' }}"><span class="nav-ico">🗓</span><span class="nav-label">Today</span></a>
-        <a href="{{ url_for('reports.index') }}" class="nav-item {{ 'active' if request.endpoint == 'reports.index' }}"><span class="nav-ico">📊</span><span class="nav-label">Reports</span></a>
-        <a href="{{ url_for('manage.index') }}" class="nav-item {{ 'active' if request.endpoint == 'manage.index' }}"><span class="nav-ico">🗂</span><span class="nav-label">Manage</span></a>
-        <a href="{{ url_for('main.settings_page') }}" class="nav-item {{ 'active' if request.endpoint == 'main.settings_page' }}"><span class="nav-ico">⚙️</span><span class="nav-label">Settings</span></a>
+        <a href="{{ url_for('main.index') }}" class="nav-item {{ 'active' if request.endpoint == 'main.index' }}">{{ icon('today', 'nav-ico') }}<span class="nav-label">Today</span></a>
+        <a href="{{ url_for('main.board') }}" class="nav-item {{ 'active' if request.endpoint == 'main.board' }}">{{ icon('board', 'nav-ico') }}<span class="nav-label">Board</span></a>
+        <a href="{{ url_for('reports.index') }}" class="nav-item {{ 'active' if request.endpoint == 'reports.index' }}">{{ icon('reports', 'nav-ico') }}<span class="nav-label">Reports</span></a>
+        <a href="{{ url_for('manage.index') }}" class="nav-item {{ 'active' if request.endpoint == 'manage.index' }}">{{ icon('manage', 'nav-ico') }}<span class="nav-label">Manage</span></a>
+        <a href="{{ url_for('main.settings_page') }}" class="nav-item {{ 'active' if request.endpoint == 'main.settings_page' }}">{{ icon('settings', 'nav-ico') }}<span class="nav-label">Settings</span></a>
       </nav>
 
       <div class="side-foot">
@@ -69,6 +77,31 @@
 
   <div id="toast" class="toast"></div>
   <div id="modal"></div>
+
+  <!-- Command palette (⌘K / Ctrl-K) -->
+  <div id="cmdk" class="cmdk hidden">
+    <div class="cmdk-box">
+      <input id="cmdk-input" type="text" autocomplete="off" spellcheck="false"
+             placeholder="Search…  ( > commands · # tasks )">
+      <ul id="cmdk-results" class="cmdk-results"></ul>
+      <div class="cmdk-foot">
+        <span><kbd>&gt;</kbd> commands</span>
+        <span><kbd>#</kbd> tasks</span>
+        <span><kbd>↑↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> select</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk-select action bar (shown by JS when tasks are Ctrl/Cmd-clicked) -->
+  <div id="bulk-bar" class="bulk-bar hidden">
+    <span class="bulk-count"><span id="bulk-n">0</span> selected</span>
+    <button data-bulk="today">Today</button>
+    <button data-bulk="backlog">Backlog</button>
+    <button data-bulk="done">Complete</button>
+    <button data-bulk="archive">Archive</button>
+    <button class="bulk-clear" data-bulk="clear">Clear</button>
+  </div>
 
   <!-- Always-visible "currently tracking" bar (shown by JS while a timer runs) -->
   <div id="tracking-bar" class="tracking-bar hidden">

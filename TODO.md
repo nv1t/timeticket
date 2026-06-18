@@ -48,14 +48,15 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · ⭐ MVP must-have
 - [x] Manage page — rename / recolor projects & tags; **archive** (never delete) projects & tasks, archiving a project cascades to its tasks, with a restore area
 - [x] Project templates — markdown-defined task sets; spin up a new project from a template
 - [x] Estimates (time budget per task)
-- [ ] Recurring / repeating tasks
+- [x] Recurring / repeating tasks (daily/weekly/monthly; completing spawns the next)
 - [x] Drag-and-drop reordering
-- [ ] Reminders / notifications
+- [x] Reminders / notifications (per-task reminder time → browser notification)
 - [ ] Attachments or links on a task
 - [x] Quick-add with natural language parsing (`#project @tag p1 tomorrow ~30m`)
 - [x] Archive completed tasks
 - [x] Done section on the planner + "New day" (carry unfinished tasks into today, archive completed)
-- [x] Search & filter (by tag, project, status)
+- [x] Search & filter (title, notes & definition-of-done; by tag, project, status)
+- [x] Command palette (⌘K) · inline title rename (double-click) · Ctrl-click bulk actions
 
 ## 2. Time Tracking
 - [x] ⭐ Start / stop a timer on a task (one active timer at a time, enforced)
@@ -118,7 +119,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · ⭐ MVP must-have
 - [x] Colored due dates (overdue / due-today); clickable tag & project badges to filter
 - [x] Friendly empty state; compact density mode
 - [x] Drag-and-drop reordering (htmx + Sortable.js)
-- [ ] Kanban / board view (optional)
+- [x] Kanban / board view (Today/Upcoming/Backlog/Done columns, drag to move)
 - [ ] Calendar view
 - [ ] Accessibility (keyboard nav, contrast, ARIA)
 - [ ] i18n / localization scaffolding (Jinja2 + gettext/babel)
