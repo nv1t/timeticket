@@ -442,7 +442,8 @@ def new_day():
         task.archived = True
 
     db.session.commit()
-    return render_planner()
+    # Refresh the planner and the today-summary (both listen for tasks-changed).
+    return _tasks_changed()
 
 
 @bp.post("/replan")

@@ -418,6 +418,9 @@ kbd {
 .tb-stop:hover { filter: brightness(1.08); }
 
 /* today-at-a-glance summary */
+.summary-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .7rem; flex-wrap: wrap; }
+.summary-head h3 { margin: 0; }
+.newday-btn { white-space: nowrap; }
 .summary-card .summary-stats { display: flex; justify-content: space-between; gap: .5rem; text-align: center; }
 .summary-stat { display: flex; flex-direction: column; gap: .1rem; flex: 1; }
 .summary-val { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -498,12 +501,8 @@ kbd {
 .timer-btn:hover { color: var(--primary); }
 .timer-btn.running { color: #fff; }
 
-/* section dots replace header emoji */
-.sect-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: .55rem; vertical-align: middle; }
-.sect-dot.today { background: var(--accent); }
-.sect-dot.upcoming { background: var(--primary); }
-.sect-dot.backlog { background: var(--muted); }
-.sect-dot.done { background: var(--border); }
+/* section emoji markers */
+.sect-emoji { margin-right: .45rem; font-size: 1.05em; line-height: 1; }
 
 /* softer project badge: neutral chip + colored dot */
 .badge.proj { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); display: inline-flex; align-items: center; font-weight: 500; }

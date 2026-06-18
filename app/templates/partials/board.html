@@ -1,13 +1,13 @@
 <div class="board">
   {% set columns = [
-    ('today', 'Today', today_tasks),
-    ('upcoming', 'Upcoming', upcoming_tasks),
-    ('backlog', 'Backlog', backlog_tasks),
-    ('done', 'Done', done_tasks)
+    ('today', '☀️', 'Today', today_tasks),
+    ('upcoming', '📅', 'Upcoming', upcoming_tasks),
+    ('backlog', '🗂️', 'Backlog', backlog_tasks),
+    ('done', '✅', 'Done', done_tasks)
   ] %}
-  {% for col, label, items in columns %}
+  {% for col, emoji, label, items in columns %}
   <section class="board-col">
-    <h3 class="board-col-head"><span class="sect-dot {{ col }}"></span>{{ label }} <span class="count">{{ items | length }}</span></h3>
+    <h3 class="board-col-head"><span class="sect-emoji">{{ emoji }}</span>{{ label }} <span class="count">{{ items | length }}</span></h3>
     <ul class="board-list" data-col="{{ col }}">
       {% for task in items %}
         {% include "partials/board_card.html" %}

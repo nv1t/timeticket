@@ -9,14 +9,8 @@
 {% else %}
 <section class="planner-section">
   <div class="section-head">
-    <h2><span class="sect-dot today"></span>Today <span class="count">{{ today_tasks | length }}</span></h2>
+    <h2><span class="sect-emoji">☀️</span>Today <span class="count">{{ today_tasks | length }}</span></h2>
     <div class="section-actions">
-      {% if overdue_count or done_tasks %}
-      <button class="btn-ghost" title="Carry over unfinished tasks to today, archive completed tasks"
-              hx-post="{{ url_for('tasks.new_day') }}"
-              hx-target="#planner" hx-swap="innerHTML"
-              hx-confirm="Start a new day — bring {{ overdue_count }} carried-over task(s) into today and archive {{ done_tasks | length }} completed task(s)?">New day</button>
-      {% endif %}
       <button class="primary start-btn"
               hx-get="{{ url_for('timers.picker') }}"
               hx-target="#modal" hx-swap="innerHTML">Start working</button>
@@ -33,7 +27,7 @@
 
 {% if upcoming_tasks %}
 <section class="planner-section">
-  <h2 class="upcoming-head"><span class="sect-dot upcoming"></span>Upcoming <span class="count">{{ upcoming_tasks | length }}</span></h2>
+  <h2 class="upcoming-head"><span class="sect-emoji">📅</span>Upcoming <span class="count">{{ upcoming_tasks | length }}</span></h2>
   <ul class="task-list" id="upcoming-list">
     {% for task in upcoming_tasks %}
       {% include "partials/task_item.html" %}
@@ -43,7 +37,7 @@
 {% endif %}
 
 <section class="planner-section">
-  <h2><span class="sect-dot backlog"></span>Backlog <span class="count">{{ backlog_tasks | length }}</span></h2>
+  <h2><span class="sect-emoji">🗂️</span>Backlog <span class="count">{{ backlog_tasks | length }}</span></h2>
   <ul class="task-list" id="backlog-list" data-list="backlog">
     {% for task in backlog_tasks %}
       {% include "partials/task_item.html" %}
@@ -56,7 +50,7 @@
 {% if done_tasks %}
 <section class="planner-section">
   <details class="done-details" {{ 'open' if done_tasks | length <= 8 }}>
-    <summary><h2 class="done-head">Done <span class="count">{{ done_tasks | length }}</span></h2></summary>
+    <summary><h2 class="done-head"><span class="sect-emoji">✅</span>Done <span class="count">{{ done_tasks | length }}</span></h2></summary>
     <ul class="task-list done-list">
       {% for task in done_tasks %}
         {% include "partials/task_item.html" %}
