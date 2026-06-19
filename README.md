@@ -58,12 +58,20 @@ All config is via environment variables (see `.env.example`):
 | `SECRET_KEY`       | *(insecure)*       | Flask session signing key — **set this**.                     |
 | `DATA_DIR`         | `/data`            | Where `data.db` lives (the `./data` bind mount in Docker).    |
 | `DATABASE_URL`     | sqlite in DATA_DIR | Override the full SQLAlchemy URL if you want.                 |
-| `AUTH_PASSWORD`    | *(unset)*          | If set, login is required. Unset = open, single-user mode.    |
+| `AUTH_PASSWORD_HASH`| *(unset)*         | Hashed password (preferred). Setting it (or `AUTH_PASSWORD`) requires login. |
+| `AUTH_PASSWORD`    | *(unset)*          | Plaintext password (used only if no hash is set).             |
 | `AUTH_USERNAME`    | `admin`            | Login username when auth is enabled.                          |
 | `APPLICATION_ROOT` | `/`                | Subpath when running behind a reverse proxy.                  |
 
-To require a login on an exposed instance, set `AUTH_PASSWORD` (and `AUTH_USERNAME`) — either in
-`.env` or by uncommenting them in `docker-compose.yml`.
+To require a login on an exposed instance, set a password — either a hash (preferred) or plaintext:
+
+```bash
+# generate a hash for AUTH_PASSWORD_HASH
+python -c "from werkzeug.security import generate_password_hash as h; print(h('your-password'))"
+```
+
+Passwords are verified with a constant-time hash check, and all forms/requests are CSRF-protected
+(the token is sent automatically with every htmx request).
 
 ---
 

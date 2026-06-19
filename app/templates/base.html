@@ -21,6 +21,7 @@
       commandTasks: "{{ url_for('tasks.command_search') }}",
       bulk: "{{ url_for('tasks.bulk') }}"
     };
+    window.TT_CSRF = "{{ csrf_token() }}";
   </script>
   <script src="{{ url_for('static', filename='htmx.min.js') }}" defer></script>
   <script src="{{ url_for('static', filename='sortable.min.js') }}" defer></script>

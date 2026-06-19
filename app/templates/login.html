@@ -2,6 +2,7 @@
 {% block content %}
 <div class="login-wrap">
   <form method="post" class="card login-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <h2>⏱ TimeTicket</h2>
     <label>Username<input type="text" name="username" autofocus required></label>
     <label>Password<input type="password" name="password" required></label>

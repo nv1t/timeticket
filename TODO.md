@@ -91,7 +91,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · ⭐ MVP must-have
 
 ## 5. Accounts, Auth & Multi-user
 - [x] ⭐ Single-user mode that works with zero auth setup
-- [x] ⭐ Optional login (username/password) for exposed instances
+- [x] ⭐ Optional login (username/password) for exposed instances — hashed password + CSRF protection
 - [ ] Multi-user with per-user data isolation
 - [ ] OIDC / reverse-proxy auth header support (Authelia, Authentik)
 - [ ] API tokens for integrations
@@ -137,7 +137,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · ⭐ MVP must-have
 - [ ] Logging + log levels
 - [ ] Metrics endpoint (optional Prometheus)
 - [ ] Rate limiting on API
-- [ ] Security review (auth, input validation, CSRF, secrets handling)
+- [~] Security review — CSRF protection + hashed passwords done; broader review TODO
 - [x] Documentation: install, config, backup (see `README.md`); API docs TODO
 - [x] Demo / seed data for first-run experience (`python -m app.seed`)
 

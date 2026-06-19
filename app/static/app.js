@@ -5,6 +5,11 @@
 (function () {
   "use strict";
 
+  // Attach the CSRF token to every htmx request (declarative + htmx.ajax).
+  document.body.addEventListener("htmx:configRequest", function (evt) {
+    if (window.TT_CSRF) evt.detail.headers["X-CSRFToken"] = window.TT_CSRF;
+  });
+
   // ---- helpers ----------------------------------------------------------
   function fmt(sec) {
     sec = Math.max(0, Math.floor(sec));

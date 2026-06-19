@@ -7,7 +7,7 @@ from flask import Flask, jsonify, redirect, request, session, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import Config
-from .extensions import db, migrate
+from .extensions import csrf, db, migrate
 
 
 def create_app(config_object: type[Config] = Config) -> Flask:
@@ -21,6 +21,7 @@ def create_app(config_object: type[Config] = Config) -> Flask:
 
     db.init_app(app)
     migrate.init_app(app, db)
+    csrf.init_app(app)
 
     from . import models  # noqa: F401  (register models)
     from .blueprints import auth, main, manage, pomodoro, reports, tasks, timers
@@ -111,7 +112,7 @@ def _enable_wal() -> None:
 def _register_auth_gate(app: Flask) -> None:
     @app.before_request
     def require_login():
-        if not app.config.get("AUTH_PASSWORD"):
+        if not (app.config.get("AUTH_PASSWORD") or app.config.get("AUTH_PASSWORD_HASH")):
             return None  # single-user, zero-auth mode
         if request.endpoint in {"auth.login", "static", "main.healthz"}:
             return None
@@ -135,7 +136,9 @@ def _register_jinja_helpers(app: Flask) -> None:
         return {
             "settings": settings,
             "theme": settings.get("theme", "dark"),
-            "auth_enabled": bool(app.config.get("AUTH_PASSWORD")),
+            "auth_enabled": bool(
+                app.config.get("AUTH_PASSWORD") or app.config.get("AUTH_PASSWORD_HASH")
+            ),
             "today": date.today(),
             "ac_projects": [
                 p.name for p in Project.query.filter_by(archived=False).order_by(Project.name)

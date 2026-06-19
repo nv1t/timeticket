@@ -24,8 +24,10 @@ class Config:
         "connect_args": {"check_same_thread": False},
     }
 
-    # Optional auth. If AUTH_PASSWORD is set, the app requires login.
+    # Optional auth. Set AUTH_PASSWORD_HASH (preferred, a Werkzeug hash) or
+    # AUTH_PASSWORD (plaintext) to require login. Either one enables the gate.
     AUTH_PASSWORD = os.environ.get("AUTH_PASSWORD")
+    AUTH_PASSWORD_HASH = os.environ.get("AUTH_PASSWORD_HASH")
     AUTH_USERNAME = os.environ.get("AUTH_USERNAME", "admin")
 
     # Reverse-proxy subpath support, e.g. APPLICATION_ROOT=/timeticket

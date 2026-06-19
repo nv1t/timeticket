@@ -9,7 +9,9 @@ class TestConfig(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     AUTH_PASSWORD = None
+    AUTH_PASSWORD_HASH = None
     SECRET_KEY = "test"
+    WTF_CSRF_ENABLED = False  # exercised explicitly in test_auth instead
 
 
 @pytest.fixture

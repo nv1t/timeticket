@@ -1,4 +1,6 @@
 """Optional username/password auth for exposed instances."""
+import hmac
+
 from flask import (
     Blueprint,
     current_app,
@@ -9,22 +11,35 @@ from flask import (
     session,
     url_for,
 )
+from werkzeug.security import check_password_hash
 
 bp = Blueprint("auth", __name__)
 
 
+def _auth_enabled() -> bool:
+    cfg = current_app.config
+    return bool(cfg.get("AUTH_PASSWORD") or cfg.get("AUTH_PASSWORD_HASH"))
+
+
+def _check_credentials(username: str, password: str) -> bool:
+    """Constant-time username check + hashed (preferred) or plaintext password."""
+    cfg = current_app.config
+    if not hmac.compare_digest(username, cfg.get("AUTH_USERNAME") or ""):
+        return False
+    pw_hash = cfg.get("AUTH_PASSWORD_HASH")
+    if pw_hash:
+        return check_password_hash(pw_hash, password)
+    pw = cfg.get("AUTH_PASSWORD")
+    return bool(pw) and hmac.compare_digest(password, pw)
+
+
 @bp.route("/login", methods=["GET", "POST"])
 def login():
-    if not current_app.config.get("AUTH_PASSWORD"):
+    if not _auth_enabled():
         return redirect(url_for("main.index"))
 
     if request.method == "POST":
-        username = request.form.get("username", "")
-        password = request.form.get("password", "")
-        if (
-            username == current_app.config["AUTH_USERNAME"]
-            and password == current_app.config["AUTH_PASSWORD"]
-        ):
+        if _check_credentials(request.form.get("username", ""), request.form.get("password", "")):
             session["authed"] = True
             session.permanent = True
             nxt = request.args.get("next") or url_for("main.index")

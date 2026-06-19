@@ -5,6 +5,7 @@
     <div class="card">
       <h2>Pomodoro</h2>
       <form method="post" action="{{ url_for('main.settings_save') }}" class="settings-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label>Work minutes
           <input type="number" name="pomodoro_work_minutes" min="1" value="{{ values.pomodoro_work_minutes }}"></label>
         <label>Short break minutes
@@ -45,6 +46,7 @@
       <h2>Data</h2>
       <p><a class="btn-ghost" href="{{ url_for('main.export_json') }}">⬇ Export JSON</a></p>
       <form method="post" action="{{ url_for('main.import_json') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label>Import / restore (replaces all data)
           <input type="file" name="file" accept="application/json" required></label>
         <button class="danger" type="submit"
