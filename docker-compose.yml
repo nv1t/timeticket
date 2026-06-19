@@ -15,7 +15,5 @@ services:
       # AUTH_PASSWORD: "change-me"
       # APPLICATION_ROOT: "/"
     volumes:
-      - timeticket-data:/data
-
-volumes:
-  timeticket-data:
+      # Data is stored locally in ./data on the host (SQLite file: ./data/data.db).
+      - ./data:/data
