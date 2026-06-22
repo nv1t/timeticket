@@ -412,14 +412,35 @@ kbd {
 .modal-wide { max-width: 620px; }
 .modal-head h3.done { text-decoration: line-through; color: var(--muted); }
 .has-notes { font-size: .8rem; opacity: .7; }
-.detail-badges { display: flex; flex-wrap: wrap; gap: .35rem; margin: .2rem 0 1rem; }
+.modal-head-actions { display: flex; align-items: center; gap: .15rem; }
+.detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .1rem 0 1rem; }
+.detail-meta .status { border-color: var(--border); }
+.detail-meta .status.is-done { border-color: var(--accent); color: var(--accent); }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
 @media (max-width: 560px) { .detail-grid { grid-template-columns: 1fr; } }
 .detail-block h4 { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: .35rem; }
 .notes.dod { border-left: 3px solid var(--accent); }
-.detail-stats { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .6rem 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: .9rem; }
-.detail-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1rem 0; }
 .danger-text { color: var(--danger); }
+
+/* detail tabs (CSS-only) */
+.detail-tabs { margin-top: .4rem; }
+.dtab-radio { position: absolute; opacity: 0; pointer-events: none; }
+.dtab-bar { display: flex; gap: .25rem; border-bottom: 1px solid var(--border); margin-bottom: .8rem; }
+.dtab-bar label {
+  cursor: pointer; padding: .45rem .7rem; font-size: .85rem; color: var(--muted);
+  border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;
+}
+.dtab-bar label:hover { color: var(--text); }
+.dtab-count { font-size: .72rem; background: var(--surface); border-radius: 999px; padding: 0 .35rem; }
+.dtab-panel { display: none; }
+#dtab-comments:checked ~ .dtab-bar label[for="dtab-comments"],
+#dtab-files:checked    ~ .dtab-bar label[for="dtab-files"],
+#dtab-time:checked     ~ .dtab-bar label[for="dtab-time"] {
+  color: var(--text); border-bottom-color: var(--accent);
+}
+#dtab-comments:checked ~ .dtab-comments,
+#dtab-files:checked    ~ .dtab-files,
+#dtab-time:checked     ~ .dtab-time { display: block; }
 
 /* attachments */
 .attach-list { list-style: none; margin: 0 0 .6rem; padding: 0; display: flex; flex-direction: column; gap: .3rem; }

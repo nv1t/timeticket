@@ -1,64 +1,73 @@
 <div class="modal-head">
   <h3 class="{{ 'done' if task.done else '' }}">{{ task.title }}</h3>
-  <button class="icon-btn" title="Close (Esc)"
-          onclick="document.getElementById('modal').innerHTML='';">✕</button>
+  <div class="modal-head-actions">
+    <button class="icon-btn" title="Edit"
+            hx-get="{{ url_for('tasks.edit_form', task_id=task.id) }}"
+            hx-target="#task-modal-body" hx-swap="innerHTML">✎</button>
+    <button class="icon-btn" title="Archive"
+            hx-post="{{ url_for('tasks.archive', task_id=task.id) }}"
+            hx-swap="none"
+            hx-on::after-request="document.getElementById('modal').innerHTML='';">📦</button>
+    <button class="icon-btn" title="Close (Esc)"
+            onclick="document.getElementById('modal').innerHTML='';">✕</button>
+  </div>
 </div>
 
-<div class="detail-badges">
+<div class="detail-meta">
+  <span class="badge tag status {{ 'is-done' if task.done }}">{{ 'Done' if task.done else 'Open' }}</span>
   {% if task.priority %}<span class="badge prio">P{{ task.priority }}</span>{% endif %}
   {% if task.project %}<span class="badge" style="background:{{ task.project.color }}">{{ task.project.name }}</span>{% endif %}
   {% for tag in task.tags %}<span class="badge tag" style="border-color:{{ tag.color }}">{{ tag.name }}</span>{% endfor %}
-  {% if task.due_date %}<span class="badge tag">📅 due {{ task.due_date.isoformat() }}</span>{% endif %}
   {% if task.scheduled_date %}<span class="badge tag">☀ {{ task.scheduled_date.isoformat() }}</span>{% endif %}
+  {% if task.due_date %}<span class="badge tag">📅 {{ task.due_date.isoformat() }}</span>{% endif %}
+  <span class="badge tag">⏱ {{ task.tracked_seconds | fmt_duration }}{% if task.estimate_minutes %} / {{ task.estimate_minutes }}m{% endif %}</span>
 </div>
 
+{% if task.notes or task.definition_of_done %}
 <div class="detail-grid">
+  {% if task.notes %}
   <div class="detail-block">
     <h4>Description</h4>
-    {% if task.notes %}<div class="notes markdown">{{ task.notes | md }}</div>
-    {% else %}<p class="muted">No description.</p>{% endif %}
+    <div class="notes markdown">{{ task.notes | md }}</div>
   </div>
+  {% endif %}
+  {% if task.definition_of_done %}
   <div class="detail-block">
     <h4>✓ Definition of done</h4>
-    {% if task.definition_of_done %}<div class="notes dod markdown">{{ task.definition_of_done | md }}</div>
-    {% else %}<p class="muted">Not defined.</p>{% endif %}
+    <div class="notes dod markdown">{{ task.definition_of_done | md }}</div>
   </div>
+  {% endif %}
 </div>
+{% endif %}
 
-<div class="detail-stats">
-  <span>⏱ <strong>{{ task.tracked_seconds | fmt_duration }}</strong>
-    {% if task.estimate_minutes %} of {{ task.estimate_minutes }}m estimate{% endif %}</span>
-  <span class="badge tag">{{ 'Done' if task.done else 'Open' }}</span>
-</div>
+<div class="detail-tabs">
+  <input type="radio" name="dtab" id="dtab-comments" class="dtab-radio" checked>
+  <input type="radio" name="dtab" id="dtab-files" class="dtab-radio">
+  <input type="radio" name="dtab" id="dtab-time" class="dtab-radio">
 
-<div class="detail-actions">
-  <button class="primary" hx-get="{{ url_for('tasks.edit_form', task_id=task.id) }}"
-          hx-target="#task-modal-body" hx-swap="innerHTML">✎ Edit</button>
-  <button class="btn-ghost"
-          hx-post="{{ url_for('tasks.archive', task_id=task.id) }}"
-          hx-swap="none"
-          hx-on::after-request="document.getElementById('modal').innerHTML='';">📦 Archive</button>
-</div>
-
-<div class="detail-section">
-  <h4>Attachments</h4>
-  <div id="attachments">
-    {% with attachments = task.attachments %}
-      {% include "partials/attachments.html" %}
-    {% endwith %}
+  <div class="dtab-bar" role="tablist">
+    <label for="dtab-comments">💬 Comments{% if task.comments %} <span class="dtab-count">{{ task.comments | length }}</span>{% endif %}</label>
+    <label for="dtab-files">📎 Files{% if task.attachments %} <span class="dtab-count">{{ task.attachments | length }}</span>{% endif %}</label>
+    <label for="dtab-time">⏱ Time</label>
   </div>
-</div>
 
-<div class="detail-section">
-  <h4>Comments</h4>
-  <div id="comments">
-    {% with comments = task.comments %}
-      {% include "partials/comments.html" %}
-    {% endwith %}
+  <div class="dtab-panel dtab-comments">
+    <div id="comments">
+      {% with comments = task.comments %}
+        {% include "partials/comments.html" %}
+      {% endwith %}
+    </div>
   </div>
-</div>
 
-<div class="detail-section">
-  <h4>Time entries</h4>
-  <div hx-get="{{ url_for('timers.entries', task_id=task.id) }}" hx-trigger="load">…</div>
+  <div class="dtab-panel dtab-files">
+    <div id="attachments">
+      {% with attachments = task.attachments %}
+        {% include "partials/attachments.html" %}
+      {% endwith %}
+    </div>
+  </div>
+
+  <div class="dtab-panel dtab-time">
+    <div hx-get="{{ url_for('timers.entries', task_id=task.id) }}" hx-trigger="load">…</div>
+  </div>
 </div>

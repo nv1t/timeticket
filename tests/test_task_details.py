@@ -38,8 +38,20 @@ def test_detail_opens_as_modal(client, app):
     body = r.data
     assert b"modal-backdrop" in body          # rendered as a modal
     assert b"task-modal-body" in body
-    assert b"Definition of done" in body
+    # the Comments / Files / Time tabs are always present
+    assert b"dtab-comments" in body and b"dtab-files" in body and b"dtab-time" in body
+
+
+def test_detail_shows_description_and_dod_when_set(client, app):
+    tid = _make(client, app, "Filled task")
+    client.post(
+        f"/tasks/{tid}",
+        data={"title": "Filled task", "notes": "Some notes.",
+              "definition_of_done": "Shipped."},
+    )
+    body = client.get(f"/tasks/{tid}").data
     assert b"Description" in body
+    assert b"Definition of done" in body
 
 
 def test_no_subtasks_endpoint_or_parent():
