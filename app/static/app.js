@@ -19,6 +19,167 @@
   }
   function api(url) { return fetch(url, { headers: { "X-Requested-With": "fetch" } }).then(function (r) { return r.json(); }); }
 
+  // ---- quick-add parser (JS port of app/quickparse.py) ------------------
+  // Lets the detailed new-task modal fill its fields live as you type.
+  var QA_PRIORITY = { p1: 3, p2: 2, p3: 1, p4: 0 };
+  var QA_WEEKDAYS = {
+    monday: 0, mon: 0, tuesday: 1, tue: 1, tues: 1, wednesday: 2, wed: 2,
+    thursday: 3, thu: 3, thurs: 3, friday: 4, fri: 4, saturday: 5, sat: 5,
+    sunday: 6, sun: 6,
+  };
+  var QA_MONTHS = {
+    jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+    may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9,
+    sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11,
+    dec: 12, december: 12,
+  };
+  function qaPyDow(d) { return (d.getDay() + 6) % 7; }   // JS Sun=0 -> Mon=0..Sun=6
+  function qaAddDays(d, n) { var r = new Date(d); r.setDate(r.getDate() + n); return r; }
+  function qaFmt(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
+      "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function qaResolveMD(month, day, today) {
+    var d = new Date(today.getFullYear(), month - 1, day);
+    if (d.getMonth() !== month - 1) return null;  // e.g. feb 30 rolled over
+    var midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    return d < midnight ? new Date(today.getFullYear() + 1, month - 1, day) : d;
+  }
+  function qaNextWeekday(today, target) {
+    var delta = (target - qaPyDow(today) + 7) % 7;
+    return qaAddDays(today, delta || 7);
+  }
+  function qaStrip(text, m) {
+    return (text.slice(0, m.index) + " " + text.slice(m.index + m[0].length))
+      .replace(/\s{2,}/g, " ").trim();
+  }
+  function qaExtractRecurrence(text) {
+    var pats = [
+      [/\bevery\s+day\b|\bdaily\b/i, "daily"],
+      [/\bevery\s+week\b|\bweekly\b/i, "weekly"],
+      [/\bevery\s+month\b|\bmonthly\b/i, "monthly"],
+      [/\bevery\s+(?=mon|tue|wed|thu|fri|sat|sun)/i, "weekly"],
+    ];
+    for (var i = 0; i < pats.length; i++) {
+      var m = pats[i][0].exec(text);
+      if (m) return [qaStrip(text, m), pats[i][1]];
+    }
+    return [text, ""];
+  }
+  function qaParseEstimate(tok) {
+    var body = tok.slice(1).toLowerCase();
+    if (!body) return null;
+    if (/^\d+$/.test(body)) return parseInt(body, 10);
+    var m = /^(?:(\d+)h)?(?:(\d+)m)?$/.exec(body);
+    if (!m || !(m[1] || m[2])) return null;
+    return parseInt(m[1] || 0, 10) * 60 + parseInt(m[2] || 0, 10);
+  }
+  function qaExtractDate(text, today) {
+    var handlers = [
+      [/\bin (\d+) (days?|weeks?)\b/i, function (m) {
+        var n = parseInt(m[1], 10);
+        return /^week/i.test(m[2]) ? qaAddDays(today, n * 7) : qaAddDays(today, n);
+      }],
+      [/\bnext week\b/i, function () { return qaAddDays(today, 7 - qaPyDow(today)); }],
+      [/\bnext month\b/i, function () { return new Date(today.getFullYear(), today.getMonth() + 1, 1); }],
+      [/\b(today|tonight)\b/i, function () { return today; }],
+      [/\b(tomorrow|tmr)\b/i, function () { return qaAddDays(today, 1); }],
+      [/\b(\d{4})-(\d{2})-(\d{2})\b/, function (m) {
+        var d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+        return isNaN(d.getTime()) ? null : d;
+      }],
+      [/\b([a-z]{3,9}) (\d{1,2})\b/i, function (m) {
+        var mo = QA_MONTHS[m[1].toLowerCase()];
+        return mo ? qaResolveMD(mo, parseInt(m[2], 10), today) : null;
+      }],
+      [/\b(\d{1,2}) ([a-z]{3,9})\b/i, function (m) {
+        var mo = QA_MONTHS[m[2].toLowerCase()];
+        return mo ? qaResolveMD(mo, parseInt(m[1], 10), today) : null;
+      }],
+      [new RegExp("\\b(" + Object.keys(QA_WEEKDAYS).sort(function (a, b) {
+        return b.length - a.length;
+      }).join("|") + ")\\b", "i"), function (m) {
+        return qaNextWeekday(today, QA_WEEKDAYS[m[1].toLowerCase()]);
+      }],
+    ];
+    for (var i = 0; i < handlers.length; i++) {
+      var m = handlers[i][0].exec(text);
+      if (!m) continue;
+      var d = handlers[i][1](m);
+      if (!d) continue;
+      return [qaStrip(text, m), d];
+    }
+    return [text, null];
+  }
+  function ttParseQuickAdd(text, today) {
+    today = today || new Date();
+    var res = { title: "", project: null, tags: [], priority: null, estimateMinutes: null, dueDate: null, recurrence: "" };
+    text = text.replace(/@"([^"]+)"/g, function (_, v) { res.project = v.trim(); return " "; });
+    text = text.replace(/#"([^"]+)"/g, function (_, v) { res.tags.push(v.trim()); return " "; });
+    var rec = qaExtractRecurrence(text); text = rec[0]; res.recurrence = rec[1];
+    var dd = qaExtractDate(text, today); text = dd[0]; res.dueDate = dd[1];
+    var parts = [];
+    text.split(/\s+/).forEach(function (tok) {
+      if (!tok) return;
+      var low = tok.toLowerCase();
+      if (tok[0] === "@" && tok.length > 1) res.project = tok.slice(1);
+      else if (tok[0] === "#" && tok.length > 1) res.tags.push(tok.slice(1));
+      else if (QA_PRIORITY.hasOwnProperty(low)) res.priority = QA_PRIORITY[low];
+      else if (tok[0] === "~" && tok.length > 1) {
+        var est = qaParseEstimate(tok);
+        if (est != null) res.estimateMinutes = est; else parts.push(tok);
+      } else parts.push(tok);
+    });
+    res.title = parts.join(" ").replace(/\s{2,}/g, " ").trim();
+    var seen = {};
+    res.tags = res.tags.filter(function (t) {
+      var k = t.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true;
+    });
+    return res;
+  }
+  window.ttParseQuickAdd = ttParseQuickAdd;
+
+  // Live-fill the detailed new-task form from its smart input.
+  function ttPopulateSmart(input) {
+    var form = input.closest("form"); if (!form) return;
+    var p = ttParseQuickAdd(input.value);
+    function set(name, val) { var el = form.elements[name]; if (el) el.value = val; }
+    set("title", p.title);
+    set("project", p.project || "");
+    set("tags", p.tags.join(", "));
+    set("priority", String(p.priority == null ? 0 : p.priority));
+    set("estimate_minutes", p.estimateMinutes == null ? "" : p.estimateMinutes);
+    set("scheduled_date", p.dueDate ? qaFmt(p.dueDate) : "");
+    set("recurrence", p.recurrence || "");
+  }
+  // Live chip preview of the parsed tokens for the single-field quick-add.
+  var QA_PRIO_LABEL = ["None", "Low", "Medium", "High"];
+  function ttRenderPreview(input) {
+    var box = (input.closest("form") || document).querySelector("[data-qa-preview-out]");
+    if (!box) return;
+    var p = ttParseQuickAdd(input.value);
+    box.textContent = "";
+    function chip(label, val) {
+      if (val == null || val === "") return;
+      var s = document.createElement("span");
+      s.className = "qa-chip";
+      s.textContent = label + " " + val;
+      box.appendChild(s);
+    }
+    chip("📁", p.project);
+    if (p.tags.length) chip("🏷", p.tags.join(", "));
+    if (p.priority) chip("⚑", QA_PRIO_LABEL[p.priority]);
+    if (p.estimateMinutes != null) chip("⏱", p.estimateMinutes + "m");
+    if (p.dueDate) chip("📅", qaFmt(p.dueDate));
+    if (p.recurrence) chip("🔁", p.recurrence);
+  }
+  document.body.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !t.matches) return;
+    if (t.matches("[data-smart-input]")) ttPopulateSmart(t);
+    if (t.matches("[data-qa-preview]")) ttRenderPreview(t);
+  });
+
   // ---- alarm sounds (WebAudio, no audio files to ship) ------------------
   var audioCtx = null;
   function getCtx() {

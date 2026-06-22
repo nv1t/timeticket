@@ -12,7 +12,18 @@
               document.body.dispatchEvent(new CustomEvent('tasks-changed', {bubbles:true}));
               document.getElementById('modal').innerHTML='';
           }">
-      <label>Title<input type="text" name="title" autocomplete="off" required autofocus></label>
+      <label>Quick entry
+        <input type="text" data-smart-input autocomplete="off" autofocus class="qa-input"
+               placeholder='Buy milk @Groceries #errand p1 tomorrow ~30m every week'>
+      </label>
+      <p class="quick-hint muted">
+        Type once and the fields below fill in:
+        <code>@project</code> · <code>#tag</code> · <code>p1–p4</code> priority ·
+        <code>~30m</code>/<code>~1h30m</code> estimate ·
+        dates like <code>today</code>, <code>fri</code>, <code>jul 1</code> ·
+        <code>every week</code>
+      </p>
+      <label>Title<input type="text" name="title" autocomplete="off" required></label>
       <label>Description (markdown)
         <textarea name="notes" rows="4" placeholder="What is this task about?"></textarea>
       </label>

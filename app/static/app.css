@@ -331,6 +331,11 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 
 /* quick-add modal */
 .qa-input { width: 100%; font-size: 1.05rem; padding: .6rem .7rem; }
+.qa-preview { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; min-height: 1.6rem; }
+.qa-preview .qa-chip {
+  font-size: .78rem; padding: .12rem .45rem; border-radius: 999px;
+  background: var(--bg); border: 1px solid var(--border); white-space: nowrap;
+}
 .modal-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
 
 /* keyboard shortcuts help */
