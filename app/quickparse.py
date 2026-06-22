@@ -2,10 +2,10 @@
 
 Turns a single line of text into structured task fields. Supported syntax:
 
-    Buy milk #Groceries @errand p1 tomorrow ~30m
+    Buy milk @Groceries #errand p1 tomorrow ~30m
 
-    #project        assign a project (create if new); use #"Two words" for spaces
-    @tag            add a tag (repeatable);          use @"Two words" for spaces
+    @project        assign a project (create if new); use @"Two words" for spaces
+    #tag            add a tag (repeatable);          use #"Two words" for spaces
     p1 p2 p3 p4     priority — p1 = highest (maps to High), p4 = none
     ~30m ~1h ~1h30m ~90   time estimate (the trailing bare number = minutes)
     <date>          natural due date, no sigil (Todoist-style), e.g.:
@@ -164,15 +164,15 @@ def parse_quick_add(text: str, today: date | None = None) -> ParsedQuickAdd:
     today = today or date.today()
     result = ParsedQuickAdd()
 
-    # 1. Pull quoted #"projects" / @"tags" first so spaces are preserved.
+    # 1. Pull quoted @"projects" / #"tags" first so spaces are preserved.
     def take_quoted(sigil: str, store):
         def repl(m):
             store(m.group(1).strip())
             return " "
         return re.sub(sigil + r'"([^"]+)"', repl, text)
 
-    text = take_quoted("#", lambda v: setattr(result, "project", v))
-    text = take_quoted("@", result.tags.append)
+    text = take_quoted("@", lambda v: setattr(result, "project", v))
+    text = take_quoted("#", result.tags.append)
 
     # 2. Recurrence ("every week", "daily", "every monday"), then the date.
     text, result.recurrence = _extract_recurrence(text)
@@ -182,9 +182,9 @@ def parse_quick_add(text: str, today: date | None = None) -> ParsedQuickAdd:
     title_parts: list[str] = []
     for tok in text.split():
         low = tok.lower()
-        if tok.startswith("#") and len(tok) > 1:
+        if tok.startswith("@") and len(tok) > 1:
             result.project = tok[1:]
-        elif tok.startswith("@") and len(tok) > 1:
+        elif tok.startswith("#") and len(tok) > 1:
             result.tags.append(tok[1:])
         elif low in _PRIORITY_MAP:
             result.priority = _PRIORITY_MAP[low]

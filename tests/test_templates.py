@@ -8,11 +8,11 @@ SAMPLE = """\
 
 intro text that is ignored
 
-- [ ] Audit current site @research p1 ~2h
+- [ ] Audit current site #research p1 ~2h
   desc: Note what works and what doesn't
   dod: Findings documented
-- [ ] Wireframes @design p2
-- [x] Pick a domain @ops
+- [ ] Wireframes #design p2
+- [x] Pick a domain #ops
 """
 
 

@@ -123,10 +123,7 @@ def _running_entry() -> TimeEntry | None:
 @bp.get("/quick-add")
 def quick_add_modal():
     """The Space-bar quick-add modal (available from any page)."""
-    return render_template(
-        "partials/quick_add_modal.html",
-        projects=Project.query.order_by(Project.name).all(),
-    )
+    return render_template("partials/quick_add_modal.html")
 
 
 @bp.get("/planner")
@@ -315,14 +312,19 @@ def _mark_done(task: Task):
 @bp.post("/<int:task_id>/toggle")
 def toggle(task_id: int):
     task = db.session.get(Task, task_id) or abort(404)
+    became_done = False
     if task.done:
         task.done = False
         task.completed_at = None
     else:
         _mark_done(task)
+        became_done = True
     db.session.commit()
     # Refresh the planner so section counts and ordering stay correct.
-    return render_planner()
+    resp = make_response(render_planner())
+    if became_done:
+        resp.headers["HX-Trigger"] = "task-done"
+    return resp
 
 
 @bp.post("/<int:task_id>/archive")
@@ -348,6 +350,7 @@ def board_move():
     to = request.form.get("to")
     ids = request.form.getlist("ids[]") or request.form.getlist("ids")
     today = date.today()
+    became_done = False
     for position, raw in enumerate(ids):
         task = db.session.get(Task, int(raw))
         if not task:
@@ -364,9 +367,14 @@ def board_move():
             if not (task.scheduled_date and task.scheduled_date > today):
                 task.scheduled_date = today + timedelta(days=1)
         elif to == "done":
+            if not task.done:
+                became_done = True
             _mark_done(task)  # spawns next occurrence for recurring tasks
     db.session.commit()
-    return render_board()
+    resp = make_response(render_board())
+    if became_done:
+        resp.headers["HX-Trigger"] = "task-done"
+    return resp
 
 
 @bp.post("/<int:task_id>/plan-today")

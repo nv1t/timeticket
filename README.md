@@ -99,7 +99,7 @@ Because everything is one SQLite file in a local folder:
 - **Pomodoro** — configurable durations, auto-linked to the active task, sound + desktop alerts.
 - **Reports** — KPIs, daily activity chart, worklog timeline, project breakdown, estimate-vs-actual,
   custom date range, CSV export.
-- **Quick-add language** — `Buy milk #Project @tag p1 tomorrow ~30m every week`.
+- **Quick-add language** — `Buy milk @Project #tag p1 tomorrow ~30m every week`.
 - **Command palette** (⌘K / Ctrl-K) — `>` for commands, `#` for tasks; inline rename
   (double-click); Ctrl-click for bulk actions; full-text search (title, notes, definition of done).
 - **Project templates**, **dark/light theme**, **keyboard shortcuts** (`?`), responsive + mobile.

@@ -13,14 +13,14 @@ def test_plain_title():
 
 
 def test_project_and_tags():
-    p = parse_quick_add("Email client #Work @urgent @email", today=TODAY)
+    p = parse_quick_add("Email client @Work #urgent #email", today=TODAY)
     assert p.title == "Email client"
     assert p.project == "Work"
     assert p.tags == ["urgent", "email"]
 
 
 def test_quoted_multiword_project_and_tag():
-    p = parse_quick_add('Plan trip #"Summer Holiday" @"to do"', today=TODAY)
+    p = parse_quick_add('Plan trip @"Summer Holiday" #"to do"', today=TODAY)
     assert p.project == "Summer Holiday"
     assert p.tags == ["to do"]
     assert p.title == "Plan trip"
@@ -63,7 +63,7 @@ def test_dates_explicit():
 
 
 def test_everything_together():
-    p = parse_quick_add("Write report #Work @writing p1 tomorrow ~1h", today=TODAY)
+    p = parse_quick_add("Write report @Work #writing p1 tomorrow ~1h", today=TODAY)
     assert p.title == "Write report"
     assert p.project == "Work"
     assert p.tags == ["writing"]
@@ -77,7 +77,7 @@ def test_everything_together():
 def test_quick_add_route_creates_structured_task(client, app):
     r = client.post(
         "/tasks/",
-        data={"quick": "1", "title": "Call dentist #Health @phone p2 tomorrow ~15m"},
+        data={"quick": "1", "title": "Call dentist @Health #phone p2 tomorrow ~15m"},
     )
     assert r.status_code == 200
     assert b"Call dentist" in r.data
@@ -103,14 +103,14 @@ def test_explicit_fields_win_over_parsed(client, app):
         "/tasks/",
         data={
             "quick": "1",
-            "title": "Task #Parsed",
+            "title": "Task @Parsed",
             "project_id": str(pid),
             "due_date": "2026-12-25",
         },
     )
     with app.app_context():
         t = Task.query.filter_by(title="Task").first()
-        assert t.project_id == pid  # explicit beats parsed #Parsed
+        assert t.project_id == pid  # explicit beats parsed @Parsed
         assert t.due_date == date(2026, 12, 25)
 
 

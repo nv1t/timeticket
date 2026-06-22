@@ -4,16 +4,16 @@ A template is plain markdown:
 
     # Project name
 
-    - [ ] Task title @tag p1 ~30m
+    - [ ] Task title #tag p1 ~30m
       desc: optional description for the task
       dod: optional definition of done
-    - [ ] Another task @urgent
+    - [ ] Another task #urgent
 
 Rules:
 * The first `# heading` is the default project name.
 * Each `- ` / `* ` list item (optionally a `[ ]` checkbox) is a task. Inline
-  tokens reuse the quick-add syntax: ``@tag`` (repeatable), ``p1``–``p4``
-  priority, ``~30m`` / ``~1h30m`` estimate.
+  tokens reuse the quick-add syntax: ``#tag`` (repeatable), ``@project``,
+  ``p1``–``p4`` priority, ``~30m`` / ``~1h30m`` estimate.
 * Indented `desc:` / `dod:` lines attach a description / definition of done to
   the task above them; any other indented text is appended to the description.
 """

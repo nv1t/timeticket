@@ -109,7 +109,6 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 .quick-add input[type=text] { width: 100%; }
 .quick-hint { font-size: .78rem; margin: .4rem 0 .2rem; line-height: 1.6; }
 .quick-hint code { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: .02rem .3rem; }
-.quick-add-row { display: flex; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
 .narrow { width: 90px; } .narrow-wide { width: 160px; }
 .filters { display: flex; gap: .5rem; margin-bottom: .8rem; flex-wrap: wrap; }
 .filters input[type=search] { flex: 1; min-width: 140px; }
@@ -333,7 +332,6 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 /* quick-add modal */
 .qa-input { width: 100%; font-size: 1.05rem; padding: .6rem .7rem; }
 .modal-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
-.modal .quick-add-row { display: flex; gap: .5rem; margin-top: .6rem; flex-wrap: wrap; }
 
 /* keyboard shortcuts help */
 kbd {
