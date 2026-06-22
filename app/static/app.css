@@ -446,6 +446,20 @@ kbd {
 .attach-upload.htmx-request .dz-text { display: none; }
 .attach-upload.htmx-request .dz-busy { display: inline; }
 
+/* comments */
+.comment-add { display: flex; gap: .5rem; align-items: flex-start; margin-bottom: .7rem; }
+.comment-add textarea { flex: 1 1 auto; resize: none; min-height: 2.3rem; line-height: 1.4; }
+.comment-add button { flex: 0 0 auto; }
+.comment-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; }
+.comment-item { display: flex; align-items: baseline; gap: .5rem; background: var(--surface); border-radius: 6px; padding: .3rem .55rem; }
+.comment-date { flex: 0 0 auto; font-size: .72rem; color: var(--muted); white-space: nowrap; }
+.comment-body { flex: 1 1 auto; min-width: 0; font-size: .85rem; line-height: 1.45; overflow-wrap: anywhere; }
+/* render the markdown body inline so the whole comment is one row */
+.comment-body p { display: inline; margin: 0; }
+.comment-item .icon-btn { flex: 0 0 auto; font-size: .8rem; line-height: 1; padding: 0 .15rem; opacity: .5; }
+.comment-item .icon-btn:hover { opacity: 1; }
+.comment-empty { padding: .3rem 0; font-size: .85rem; }
+
 /* ===== layout/UX improvements ===== */
 
 /* currently-tracking floating bar */

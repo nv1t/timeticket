@@ -1,0 +1,25 @@
+<form class="comment-add"
+      hx-post="{{ url_for('tasks.add_comment', task_id=task.id) }}"
+      hx-target="#comments" hx-swap="innerHTML"
+      hx-on::after-request="if(event.detail.successful) this.reset();">
+  <textarea name="body" rows="1" required
+            placeholder="Add a comment… (Ctrl+Enter to submit, markdown ok)"></textarea>
+  <button class="primary" type="submit" title="Ctrl+Enter">Add</button>
+</form>
+
+<ul class="comment-list">
+  {% for c in comments %}
+  <li class="comment-item">
+    <span class="comment-date" title="{{ c.created_at.isoformat() }} UTC">
+      {{ c.created_at.strftime('%Y-%m-%d %H:%M') }}
+    </span>
+    <span class="comment-body markdown">{{ c.body | md }}</span>
+    <button class="icon-btn" type="button" title="Delete comment"
+            hx-post="{{ url_for('tasks.delete_comment', token=c.token) }}"
+            hx-target="#comments" hx-swap="innerHTML"
+            hx-confirm="Delete this comment?">🗑️</button>
+  </li>
+  {% else %}
+  <li class="muted comment-empty">No comments yet.</li>
+  {% endfor %}
+</ul>

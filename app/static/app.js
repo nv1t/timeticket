@@ -208,6 +208,16 @@
     }
   });
 
+  // Ctrl/Cmd+Enter submits the comment box (plain Enter keeps a newline).
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" &&
+        e.target.matches && e.target.matches(".comment-add textarea")) {
+      e.preventDefault();
+      var form = e.target.closest("form");
+      if (form && form.requestSubmit) form.requestSubmit();
+    }
+  });
+
   // ---- alarm sounds (WebAudio, no audio files to ship) ------------------
   var audioCtx = null;
   function getCtx() {

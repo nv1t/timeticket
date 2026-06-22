@@ -50,6 +50,15 @@
 </div>
 
 <div class="detail-section">
+  <h4>Comments</h4>
+  <div id="comments">
+    {% with comments = task.comments %}
+      {% include "partials/comments.html" %}
+    {% endwith %}
+  </div>
+</div>
+
+<div class="detail-section">
   <h4>Time entries</h4>
   <div hx-get="{{ url_for('timers.entries', task_id=task.id) }}" hx-trigger="load">…</div>
 </div>

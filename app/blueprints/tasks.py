@@ -20,7 +20,7 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 from ..extensions import db
-from ..models import Attachment, Project, Tag, Task, TimeEntry, utcnow
+from ..models import Attachment, Comment, Project, Tag, Task, TimeEntry, utcnow
 from ..quickparse import parse_quick_add
 
 bp = Blueprint("tasks", __name__, url_prefix="/tasks")
@@ -390,6 +390,37 @@ def delete_attachment(token: str):
     except OSError:
         pass
     return _render_attachments(task)
+
+
+# ---- comments --------------------------------------------------------------
+
+def _render_comments(task: Task):
+    return render_template("partials/comments.html", task=task, comments=task.comments)
+
+
+@bp.get("/<int:task_id>/comments")
+def comments(task_id: int):
+    task = db.session.get(Task, task_id) or abort(404)
+    return _render_comments(task)
+
+
+@bp.post("/<int:task_id>/comments")
+def add_comment(task_id: int):
+    task = db.session.get(Task, task_id) or abort(404)
+    body = (request.form.get("body") or "").strip()
+    if body:
+        db.session.add(Comment(task_id=task.id, body=body))
+        db.session.commit()
+    return _render_comments(task)
+
+
+@bp.post("/comments/<token>/delete")
+def delete_comment(token: str):
+    comment = Comment.query.filter_by(token=token).first() or abort(404)
+    task = comment.task
+    db.session.delete(comment)
+    db.session.commit()
+    return _render_comments(task)
 
 
 def _mark_done(task: Task):

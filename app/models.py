@@ -76,6 +76,10 @@ class Task(db.Model):
         "Attachment", back_populates="task", cascade="all, delete-orphan",
         order_by="Attachment.created_at",
     )
+    comments = db.relationship(
+        "Comment", back_populates="task", cascade="all, delete-orphan",
+        order_by="Comment.created_at.desc()",  # newest first
+    )
 
     @property
     def tracked_seconds(self) -> int:
@@ -177,6 +181,31 @@ class Attachment(db.Model):
             "filename": self.filename,
             "content_type": self.content_type,
             "size": self.size,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class Comment(db.Model):
+    """A timestamped note on a task, for tracking progress over time."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    # Unguessable public id used in URLs (e.g. delete), not the sequential id.
+    token = db.Column(
+        db.String(32), nullable=False, unique=True, index=True, default=lambda: uuid4().hex
+    )
+    task_id = db.Column(
+        db.Integer, db.ForeignKey("task.id", ondelete="CASCADE"), index=True
+    )
+    body = db.Column(db.Text, nullable=False)  # markdown
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+    task = db.relationship("Task", back_populates="comments")
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "task_id": self.task_id,
+            "body": self.body,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
