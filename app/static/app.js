@@ -253,12 +253,13 @@
   // Let the settings page preview the sound.
   window.ttTestSound = function () { playAlarm("work"); };
 
-  // A short, single two-note chime when a task is marked done.
+  // A bright bell-like "pling" when a task is marked done: a clear note plus a
+  // softer octave overtone, with a long decay so it actually rings.
   function playDing() {
     var ctx = getCtx();
     if (!ctx) return;
-    tone(ctx, 880, 0, 0.12, 0.3);        // A5
-    tone(ctx, 1318.51, 0.1, 0.18, 0.3);  // E6
+    tone(ctx, 1318.51, 0, 0.5, 0.38);   // E6 fundamental
+    tone(ctx, 2637.02, 0, 0.32, 0.14);  // +1 octave overtone, quieter
   }
   // The server sends HX-Trigger: task-done when a task transitions to done.
   document.body.addEventListener("task-done", function () {
