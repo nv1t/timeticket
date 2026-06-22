@@ -15,12 +15,12 @@
 <div class="detail-grid">
   <div class="detail-block">
     <h4>Description</h4>
-    {% if task.notes %}<div class="notes">{{ task.notes }}</div>
+    {% if task.notes %}<div class="notes markdown">{{ task.notes | md }}</div>
     {% else %}<p class="muted">No description.</p>{% endif %}
   </div>
   <div class="detail-block">
     <h4>✓ Definition of done</h4>
-    {% if task.definition_of_done %}<div class="notes dod">{{ task.definition_of_done }}</div>
+    {% if task.definition_of_done %}<div class="notes dod markdown">{{ task.definition_of_done | md }}</div>
     {% else %}<p class="muted">Not defined.</p>{% endif %}
   </div>
 </div>

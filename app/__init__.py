@@ -146,6 +146,9 @@ def _register_jinja_helpers(app: Flask) -> None:
             "ac_tags": [t.name for t in Tag.query.order_by(Tag.name)],
         }
 
+    from .mdrender import render_markdown
+    app.add_template_filter(render_markdown, "md")
+
     @app.template_filter("fmt_duration")
     def fmt_duration(seconds: int | None) -> str:
         seconds = int(seconds or 0)

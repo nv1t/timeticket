@@ -185,6 +185,22 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 .detail-panel { background: var(--bg); border-radius: 8px; padding: .8rem; margin: .5rem 0 .2rem 2rem; }
 .detail-actions { display: flex; gap: .6rem; margin-bottom: .6rem; flex-wrap: wrap; }
 .notes { white-space: pre-wrap; background: var(--surface); padding: .5rem; border-radius: 6px; margin-bottom: .6rem; }
+/* rendered markdown: let the HTML control layout instead of raw whitespace */
+.notes.markdown { white-space: normal; }
+.notes.markdown > :first-child { margin-top: 0; }
+.notes.markdown > :last-child { margin-bottom: 0; }
+.notes.markdown p { margin: .4rem 0; }
+.notes.markdown ul, .notes.markdown ol { margin: .4rem 0; padding-left: 1.4rem; }
+.notes.markdown li { margin: .15rem 0; }
+.notes.markdown h1, .notes.markdown h2, .notes.markdown h3,
+.notes.markdown h4, .notes.markdown h5, .notes.markdown h6 { margin: .6rem 0 .3rem; line-height: 1.25; }
+.notes.markdown code { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: .02rem .3rem; font-size: .9em; }
+.notes.markdown pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .5rem .6rem; overflow-x: auto; }
+.notes.markdown pre code { background: none; border: 0; padding: 0; }
+.notes.markdown blockquote { margin: .4rem 0; padding-left: .7rem; border-left: 3px solid var(--border); color: var(--muted); }
+.notes.markdown a { color: var(--accent); }
+.notes.markdown table { border-collapse: collapse; }
+.notes.markdown th, .notes.markdown td { border: 1px solid var(--border); padding: .2rem .45rem; }
 .detail-section { margin-top: .8rem; }
 .subtask { display: flex; align-items: center; gap: .4rem; padding: .15rem 0; }
 .subtask.done span { text-decoration: line-through; color: var(--muted); }
