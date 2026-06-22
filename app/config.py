@@ -18,6 +18,9 @@ class Config:
         "DATABASE_URL"
     ) or "sqlite:///" + os.path.join(DATA_DIR, "data.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    # Cap on request size, which bounds attachment uploads (default 25 MB).
+    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "25")) * 1024 * 1024
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,
         # Allow the gunicorn workers / live-timer polling to share the file.

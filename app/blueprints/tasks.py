@@ -2,12 +2,25 @@
 from __future__ import annotations
 
 import calendar
+import mimetypes
+import os
 from datetime import date, datetime, timedelta
+from uuid import uuid4
 
-from flask import Blueprint, abort, make_response, render_template, request, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    make_response,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
+from werkzeug.utils import secure_filename
 
 from ..extensions import db
-from ..models import Project, Tag, Task, TimeEntry, utcnow
+from ..models import Attachment, Project, Tag, Task, TimeEntry, utcnow
 from ..quickparse import parse_quick_add
 
 bp = Blueprint("tasks", __name__, url_prefix="/tasks")
@@ -291,6 +304,92 @@ def update(task_id: int):
                                          running=_running_entry()))
     resp.headers["HX-Trigger"] = "tasks-changed"
     return resp
+
+
+# ---- attachments -----------------------------------------------------------
+
+# Types we're willing to render inline in the browser. Anything else (notably
+# HTML and SVG, which can carry script) is always sent as a download.
+_INLINE_TYPES = {
+    "application/pdf", "text/plain",
+    "image/png", "image/jpeg", "image/gif", "image/webp",
+}
+
+
+def _attachments_dir() -> str:
+    d = os.path.join(current_app.config["DATA_DIR"], "attachments")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _render_attachments(task: Task):
+    return render_template("partials/attachments.html", task=task,
+                           attachments=task.attachments)
+
+
+@bp.get("/<int:task_id>/attachments")
+def attachments(task_id: int):
+    task = db.session.get(Task, task_id) or abort(404)
+    return _render_attachments(task)
+
+
+@bp.post("/<int:task_id>/attachments")
+def upload_attachment(task_id: int):
+    task = db.session.get(Task, task_id) or abort(404)
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return _render_attachments(task)
+
+    original = secure_filename(file.filename) or "file"
+    stored = uuid4().hex  # opaque, no user input in the on-disk name
+    path = os.path.join(_attachments_dir(), stored)
+    file.save(path)
+
+    ctype = file.mimetype or mimetypes.guess_type(original)[0] or "application/octet-stream"
+    att = Attachment(
+        task_id=task.id, filename=original, stored_name=stored,
+        content_type=ctype, size=os.path.getsize(path),
+    )
+    db.session.add(att)
+    db.session.commit()
+    return _render_attachments(task)
+
+
+def _get_attachment(token: str) -> Attachment:
+    return Attachment.query.filter_by(token=token).first() or abort(404)
+
+
+@bp.get("/attachments/<token>")
+def download_attachment(token: str):
+    att = _get_attachment(token)
+    path = os.path.join(_attachments_dir(), att.stored_name)
+    if not os.path.exists(path):
+        abort(404)
+    inline = request.args.get("view") == "1" and att.content_type in _INLINE_TYPES
+    resp = make_response(send_file(
+        path, mimetype=att.content_type, as_attachment=not inline,
+        download_name=att.filename, conditional=True,
+    ))
+    # Never let the browser sniff a different (possibly executable) type, and
+    # sandbox anything shown inline so it can't run script in our origin.
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    if inline:
+        resp.headers["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self'"
+    return resp
+
+
+@bp.post("/attachments/<token>/delete")
+def delete_attachment(token: str):
+    att = _get_attachment(token)
+    task = att.task
+    path = os.path.join(_attachments_dir(), att.stored_name)
+    db.session.delete(att)
+    db.session.commit()
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+    return _render_attachments(task)
 
 
 def _mark_done(task: Task):

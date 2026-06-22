@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from .extensions import db
 
@@ -70,6 +71,10 @@ class Task(db.Model):
     tags = db.relationship("Tag", secondary=task_tags, backref="tasks")
     time_entries = db.relationship(
         "TimeEntry", back_populates="task", cascade="all, delete-orphan"
+    )
+    attachments = db.relationship(
+        "Attachment", back_populates="task", cascade="all, delete-orphan",
+        order_by="Attachment.created_at",
     )
 
     @property
@@ -142,6 +147,37 @@ class TimeEntry(db.Model):
             "end_at": self.end_at.isoformat() if self.end_at else None,
             "note": self.note,
             "source": self.source,
+        }
+
+
+class Attachment(db.Model):
+    """A file attached to a task. The bytes live on disk under DATA_DIR;
+    only metadata is stored here."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    # Unguessable public id used in URLs so attachments can't be enumerated.
+    token = db.Column(
+        db.String(32), nullable=False, unique=True, index=True, default=lambda: uuid4().hex
+    )
+    task_id = db.Column(
+        db.Integer, db.ForeignKey("task.id", ondelete="CASCADE"), index=True
+    )
+    filename = db.Column(db.String(255), nullable=False)   # original name, for display
+    stored_name = db.Column(db.String(64), nullable=False)  # opaque name on disk
+    content_type = db.Column(db.String(120), default="application/octet-stream")
+    size = db.Column(db.Integer, default=0)
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+    task = db.relationship("Task", back_populates="attachments")
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "task_id": self.task_id,
+            "filename": self.filename,
+            "content_type": self.content_type,
+            "size": self.size,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
 

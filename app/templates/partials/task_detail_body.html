@@ -41,6 +41,15 @@
 </div>
 
 <div class="detail-section">
+  <h4>Attachments</h4>
+  <div id="attachments">
+    {% with attachments = task.attachments %}
+      {% include "partials/attachments.html" %}
+    {% endwith %}
+  </div>
+</div>
+
+<div class="detail-section">
   <h4>Time entries</h4>
   <div hx-get="{{ url_for('timers.entries', task_id=task.id) }}" hx-trigger="load">…</div>
 </div>

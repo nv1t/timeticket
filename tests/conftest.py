@@ -1,3 +1,5 @@
+import tempfile
+
 import pytest
 
 from app import create_app
@@ -12,6 +14,7 @@ class TestConfig(Config):
     AUTH_PASSWORD_HASH = None
     SECRET_KEY = "test"
     WTF_CSRF_ENABLED = False  # exercised explicitly in test_auth instead
+    DATA_DIR = tempfile.mkdtemp(prefix="timeticket-test-")  # keep uploads out of ./data
 
 
 @pytest.fixture

@@ -1,0 +1,30 @@
+<ul class="attach-list">
+  {% for a in attachments %}
+  <li class="attach-item">
+    <span class="attach-ico">{{ '🖼️' if a.content_type.startswith('image/') else '📄' }}</span>
+    <a class="attach-name" target="_blank" rel="noopener"
+       href="{{ url_for('tasks.download_attachment', token=a.token, view=1) }}">{{ a.filename }}</a>
+    <span class="attach-size muted">{{ a.size | filesizeformat }}</span>
+    <a class="icon-btn" title="Download"
+       href="{{ url_for('tasks.download_attachment', token=a.token) }}">⬇</a>
+    <button class="icon-btn" type="button" title="Delete"
+            hx-post="{{ url_for('tasks.delete_attachment', token=a.token) }}"
+            hx-target="#attachments" hx-swap="innerHTML"
+            hx-confirm="Delete “{{ a.filename }}”?">🗑️</button>
+  </li>
+  {% else %}
+  <li class="muted attach-empty">No attachments yet.</li>
+  {% endfor %}
+</ul>
+
+<form class="attach-upload"
+      hx-post="{{ url_for('tasks.upload_attachment', task_id=task.id) }}"
+      hx-target="#attachments" hx-swap="innerHTML"
+      hx-encoding="multipart/form-data">
+  <label class="dropzone" data-dropzone>
+    <input type="file" name="file" hidden>
+    <span class="dz-icon">⬆️</span>
+    <span class="dz-text">Drag a file here, or <strong>click to choose</strong></span>
+    <span class="dz-busy">Uploading…</span>
+  </label>
+</form>

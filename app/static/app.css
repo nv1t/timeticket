@@ -421,6 +421,31 @@ kbd {
 .detail-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1rem 0; }
 .danger-text { color: var(--danger); }
 
+/* attachments */
+.attach-list { list-style: none; margin: 0 0 .6rem; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
+.attach-item { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem; background: var(--surface); border-radius: 6px; }
+.attach-ico { flex: 0 0 auto; }
+.attach-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); }
+.attach-size { flex: 0 0 auto; font-size: .8rem; }
+.attach-item .icon-btn { flex: 0 0 auto; }
+.attach-empty { padding: .35rem 0; }
+.attach-upload { margin: 0; }
+.dropzone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .3rem; padding: 1.1rem 1rem; text-align: center; cursor: pointer;
+  color: var(--muted); border: 2px dashed var(--border); border-radius: 8px;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.dropzone:hover { border-color: var(--accent); color: var(--text); }
+.dropzone.dragover { border-color: var(--accent); background: var(--surface); color: var(--text); }
+.dz-icon { font-size: 1.5rem; line-height: 1; }
+.dz-text strong { color: var(--accent); }
+/* swap the prompt for a busy message while the upload is in flight */
+.dz-busy { display: none; }
+.attach-upload.htmx-request .dropzone { pointer-events: none; opacity: .7; }
+.attach-upload.htmx-request .dz-text { display: none; }
+.attach-upload.htmx-request .dz-busy { display: inline; }
+
 /* ===== layout/UX improvements ===== */
 
 /* currently-tracking floating bar */

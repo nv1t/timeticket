@@ -90,6 +90,7 @@ def _ensure_columns() -> None:
             "reminder_at": "DATETIME",
         },
         "project": {"archived": "BOOLEAN DEFAULT 0"},
+        "attachment": {"token": "VARCHAR(32)"},
     }
     with db.engine.begin() as conn:
         for table, cols in additions.items():
@@ -99,6 +100,12 @@ def _ensure_columns() -> None:
             for column, ddl in cols.items():
                 if column not in existing:
                     conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+        # token is unique on fresh DBs (create_all); match that on upgraded ones.
+        if inspector.has_table("attachment"):
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_attachment_token "
+                "ON attachment(token)"
+            )
 
 
 def _enable_wal() -> None:

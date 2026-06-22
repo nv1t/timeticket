@@ -180,6 +180,34 @@
     if (t.matches("[data-qa-preview]")) ttRenderPreview(t);
   });
 
+  // ---- attachment drop zone ---------------------------------------------
+  // The <label> opens the file picker on click natively; here we add drag &
+  // drop and auto-submit (the form is htmx-posted) so picking a file uploads.
+  function ttDropzone(e) { return e.target.closest && e.target.closest("[data-dropzone]"); }
+  document.addEventListener("dragover", function (e) {
+    var dz = ttDropzone(e); if (!dz) return;
+    e.preventDefault(); dz.classList.add("dragover");
+  });
+  document.addEventListener("dragleave", function (e) {
+    var dz = ttDropzone(e); if (!dz) return;
+    if (!dz.contains(e.relatedTarget)) dz.classList.remove("dragover");
+  });
+  document.addEventListener("drop", function (e) {
+    var dz = ttDropzone(e); if (!dz) return;
+    e.preventDefault(); dz.classList.remove("dragover");
+    var input = dz.querySelector("input[type=file]");
+    if (input && e.dataTransfer && e.dataTransfer.files.length) {
+      input.files = e.dataTransfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.matches && e.target.matches("[data-dropzone] input[type=file]")) {
+      var form = e.target.closest("form");
+      if (form && form.requestSubmit) form.requestSubmit();
+    }
+  });
+
   // ---- alarm sounds (WebAudio, no audio files to ship) ------------------
   var audioCtx = null;
   function getCtx() {
