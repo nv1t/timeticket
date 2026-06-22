@@ -3,7 +3,7 @@
   <div class="planner-empty-art">🗒️</div>
   <h2>No tasks yet</h2>
   <p class="muted">Press <kbd>Space</kbd> or click <strong>＋ New task</strong> to add your first one.</p>
-  <button class="primary" hx-get="{{ url_for('tasks.quick_add_modal') }}"
+  <button class="primary" hx-get="{{ url_for('tasks.new_modal') }}"
           hx-target="#modal" hx-swap="innerHTML">＋ Add a task</button>
 </div>
 {% else %}

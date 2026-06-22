@@ -33,8 +33,8 @@
     <aside class="sidebar">
       <a href="{{ url_for('main.index') }}" class="brand">{{ icon('clock', 'brand-ic') }}<span class="brand-label">TimeTicket</span></a>
 
-      <button class="newtask-btn" title="New task (Space)"
-              hx-get="{{ url_for('tasks.quick_add_modal') }}" hx-target="#modal" hx-swap="innerHTML">
+      <button class="newtask-btn" title="New task (quick add: Space)"
+              hx-get="{{ url_for('tasks.new_modal') }}" hx-target="#modal" hx-swap="innerHTML">
         {{ icon('plus') }}<span class="nav-label">New task</span>
       </button>
 

@@ -1,0 +1,58 @@
+<div class="modal-backdrop" onclick="if(event.target===this)this.closest('#modal').innerHTML='';">
+  <div class="modal" role="dialog" aria-label="New task">
+    <div class="modal-head">
+      <h3>New task</h3>
+      <button class="icon-btn" title="Close (Esc)"
+              onclick="document.getElementById('modal').innerHTML='';">✕</button>
+    </div>
+
+    <form class="edit-form"
+          hx-post="{{ url_for('tasks.create') }}" hx-swap="none"
+          hx-on::after-request="if(event.detail.successful){
+              document.body.dispatchEvent(new CustomEvent('tasks-changed', {bubbles:true}));
+              document.getElementById('modal').innerHTML='';
+          }">
+      <label>Title<input type="text" name="title" autocomplete="off" required autofocus></label>
+      <label>Description (markdown)
+        <textarea name="notes" rows="4" placeholder="What is this task about?"></textarea>
+      </label>
+      <label>✓ Definition of done
+        <textarea name="definition_of_done" rows="3"
+                  placeholder="How will you know it's complete?"></textarea>
+      </label>
+      <div class="edit-grid">
+        <label>Priority
+          <select name="priority">
+            {% for v, lbl in [(0,'None'),(1,'Low'),(2,'Medium'),(3,'High')] %}
+              <option value="{{ v }}" {{ 'selected' if v == 0 }}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Project
+          <input type="text" name="project" list="dl-projects" placeholder="No project">
+        </label>
+        <label>Estimate (min)
+          <input type="number" name="estimate_minutes" min="0" step="5">
+        </label>
+        <label>Due<input type="date" name="due_date"></label>
+        <label>Scheduled<input type="date" name="scheduled_date"></label>
+        <label>🔁 Repeat
+          <select name="recurrence">
+            {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly')] %}
+              <option value="{{ v }}">{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>🔔 Remind at
+          <input type="datetime-local" name="reminder_at">
+        </label>
+        <label>Tags<input type="text" name="tags" data-ac-tags placeholder="tags, comma,separated"></label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" type="button"
+                onclick="document.getElementById('modal').innerHTML='';">Cancel</button>
+        <button class="primary" type="submit">Add task</button>
+      </div>
+    </form>
+  </div>
+</div>

@@ -126,6 +126,12 @@ def quick_add_modal():
     return render_template("partials/quick_add_modal.html")
 
 
+@bp.get("/new")
+def new_modal():
+    """The detailed new-task modal, mirroring the edit form."""
+    return render_template("partials/task_new.html")
+
+
 @bp.get("/planner")
 def planner():
     """Re-render the planner sections (event-driven refresh after add/change)."""
