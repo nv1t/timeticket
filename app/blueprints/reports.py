@@ -127,6 +127,11 @@ def _gather(period: str, custom_from: str | None = None, custom_to: str | None =
         PomodoroSession.start_at >= start_dt,
         PomodoroSession.start_at <= end_dt,
     ).count()
+    pomodoros_started = PomodoroSession.query.filter(
+        PomodoroSession.kind == "work",
+        PomodoroSession.start_at >= start_dt,
+        PomodoroSession.start_at <= end_dt,
+    ).count()
     tasks_done = Task.query.filter(
         Task.completed_at.isnot(None),
         Task.completed_at >= start_dt,
@@ -152,7 +157,7 @@ def _gather(period: str, custom_from: str | None = None, custom_to: str | None =
                     "end": e.end_at,
                     "running": e.end_at is None,
                     "secs": e.duration_seconds,
-                    "title": task.title if task else "(deleted task)",
+                    "title": task.title if task else "Focus (no task)",
                     "project": project.name if project else None,
                     "color": project.color if project else NO_PROJECT_COLOR,
                     "source": e.source,
@@ -171,6 +176,7 @@ def _gather(period: str, custom_from: str | None = None, custom_to: str | None =
         "max_day": max_day,
         "est_actual": est_actual[:8],
         "pomodoros": pomodoros,
+        "pomodoros_started": pomodoros_started,
         "tasks_done": tasks_done,
         "active_days": active_days,
         "daily_avg": daily_avg,

@@ -27,14 +27,17 @@ def test_starting_timer_starts_work_pomodoro(client, app):
     assert active[0].task_id == tid
 
 
-def test_stopping_timer_ends_pomodoro(client, app):
+def test_stopping_timer_keeps_pomodoro_running(client, app):
     tid = _make_task(client, app)
     client.post(f"/timers/start/{tid}")
     client.post("/timers/stop")
 
-    assert _active_sessions(app) == []
+    # Stopping the task timer closes the time entry but leaves the Pomodoro
+    # ticking — it is only ended via the panel's Stop/Complete buttons.
+    active = _active_sessions(app)
+    assert len(active) == 1
+    assert active[0].kind == "work"
     with app.app_context():
-        # the time entry is closed too
         assert TimeEntry.query.filter(TimeEntry.end_at.is_(None)).count() == 0
 
 
@@ -71,3 +74,31 @@ def test_existing_pomodoro_for_same_task_is_kept(client, app):
     client.post(f"/timers/start/{tid}?plan=1")
     active = _active_sessions(app)
     assert len(active) == 1 and active[0].id == first_id
+
+
+def test_taskless_pomodoro_tracks_time(client, app):
+    # Starting a work pomodoro with no task should still open a time entry,
+    # so the focus time totals into the daily tracked.
+    client.post("/pomodoro/start", data={"kind": "work", "task_id": ""})
+    with app.app_context():
+        running = TimeEntry.query.filter(TimeEntry.end_at.is_(None)).all()
+        assert len(running) == 1
+        assert running[0].task_id is None
+        assert running[0].source == "pomodoro"
+
+    # Stopping the pomodoro closes the taskless entry.
+    client.post("/pomodoro/stop")
+    with app.app_context():
+        assert TimeEntry.query.filter(TimeEntry.end_at.is_(None)).count() == 0
+        assert TimeEntry.query.count() == 1  # the entry persists, now closed
+
+
+def test_taskless_work_time_counts_in_daily_total(client, app):
+    client.post("/pomodoro/start", data={"kind": "work", "task_id": ""})
+    client.post("/pomodoro/complete")
+    # The today summary sums all time entries regardless of task.
+    r = client.get("/today/summary")
+    assert r.status_code == 200
+    with app.app_context():
+        entries = TimeEntry.query.all()
+        assert len(entries) == 1 and entries[0].task_id is None

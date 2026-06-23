@@ -66,6 +66,11 @@ def today_summary():
         PomodoroSession.start_at >= start,
         PomodoroSession.start_at <= end,
     ).count()
+    pomodoros_started = PomodoroSession.query.filter(
+        PomodoroSession.kind == "work",
+        PomodoroSession.start_at >= start,
+        PomodoroSession.start_at <= end,
+    ).count()
     completed = Task.query.filter(
         Task.completed_at.isnot(None),
         Task.completed_at >= start,
@@ -75,6 +80,7 @@ def today_summary():
         "partials/today_summary.html",
         tracked=tracked,
         pomodoros=pomodoros,
+        pomodoros_started=pomodoros_started,
         completed=completed,
     )
 

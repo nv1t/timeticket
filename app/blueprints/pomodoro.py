@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, make_response, render_template, request
 
 from ..extensions import db
 from ..models import PomodoroSession, Task, TimeEntry, get_setting, utcnow
@@ -53,11 +53,15 @@ def ensure_work_session(task_id: int) -> PomodoroSession:
     return sess
 
 
-def stop_work_session() -> None:
-    """End the active *work* session, if any (breaks are left alone)."""
-    active = _active_session()
-    if active and active.kind == "work":
-        active.end_at = utcnow()
+def _close_running_entry(task_id: int | None) -> None:
+    """Close the running time entry for ``task_id`` (``None`` == taskless)."""
+    q = TimeEntry.query.filter(TimeEntry.end_at.is_(None))
+    q = q.filter(
+        TimeEntry.task_id.is_(None) if task_id is None else TimeEntry.task_id == task_id
+    )
+    running = q.first()
+    if running:
+        running.end_at = utcnow()
 
 
 @bp.get("/")
@@ -97,21 +101,19 @@ def start():
     )
     db.session.add(sess)
 
-    # Work sessions auto-track time on the linked task.
-    if kind == "work" and task_id:
-        running = TimeEntry.query.filter(TimeEntry.end_at.is_(None)).first()
+    # Work sessions auto-track time — even with no task, so the focus time
+    # still totals into the daily tracked. Breaks track nothing.
+    running = TimeEntry.query.filter(TimeEntry.end_at.is_(None)).first()
+    if kind == "work":
         if running and running.task_id != task_id:
             running.end_at = utcnow()
         if not (running and running.task_id == task_id):
             db.session.add(TimeEntry(task_id=task_id, source="pomodoro"))
+    elif running:
+        running.end_at = utcnow()
 
     db.session.commit()
-    return render_template(
-        "partials/pomodoro_panel.html",
-        session=_active_session(),
-        completed_today=_completed_today(),
-        tasks=Task.query.filter_by(archived=False, done=False).order_by(Task.id.desc()).all(),
-    )
+    return _render_after_change()
 
 
 @bp.post("/complete")
@@ -121,12 +123,8 @@ def complete():
     if active:
         active.end_at = utcnow()
         active.completed = True
-        if active.kind == "work" and active.task_id:
-            running = TimeEntry.query.filter(
-                TimeEntry.end_at.is_(None), TimeEntry.task_id == active.task_id
-            ).first()
-            if running:
-                running.end_at = utcnow()
+        if active.kind == "work":
+            _close_running_entry(active.task_id)
         db.session.commit()
     return _render_after_change()
 
@@ -137,23 +135,24 @@ def stop():
     active = _active_session()
     if active:
         active.end_at = utcnow()
-        if active.kind == "work" and active.task_id:
-            running = TimeEntry.query.filter(
-                TimeEntry.end_at.is_(None), TimeEntry.task_id == active.task_id
-            ).first()
-            if running:
-                running.end_at = utcnow()
+        if active.kind == "work":
+            _close_running_entry(active.task_id)
         db.session.commit()
     return _render_after_change()
 
 
 def _render_after_change():
-    return render_template(
+    body = render_template(
         "partials/pomodoro_panel.html",
         session=_active_session(),
         completed_today=_completed_today(),
         tasks=Task.query.filter_by(archived=False, done=False).order_by(Task.id.desc()).all(),
     )
+    # Stopping/completing a session closes the linked task's time entry, so
+    # refresh the planner and today summary to drop the running-timer state.
+    resp = make_response(body)
+    resp.headers["HX-Trigger"] = "tasks-changed"
+    return resp
 
 
 @bp.get("/status")

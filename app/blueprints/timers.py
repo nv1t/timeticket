@@ -7,7 +7,7 @@ from flask import Blueprint, abort, jsonify, make_response, render_template, req
 
 from ..extensions import db
 from ..models import Task, TimeEntry, get_setting, utcnow
-from .pomodoro import ensure_work_session, stop_work_session
+from .pomodoro import ensure_work_session
 from .tasks import planner_context, render_planner
 
 bp = Blueprint("timers", __name__, url_prefix="/timers")
@@ -82,9 +82,8 @@ def stop():
     task = running.task if running else None
     if running:
         running.end_at = utcnow()
-        # Stopping work also ends the linked Pomodoro work session.
-        if _link_pomodoro():
-            stop_work_session()
+        # The Pomodoro keeps ticking — it is only ended via the panel's
+        # Stop/Complete buttons, not by stopping the task timer.
         db.session.commit()
     if task:
         body = render_template(

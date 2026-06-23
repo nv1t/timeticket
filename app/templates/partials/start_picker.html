@@ -7,7 +7,7 @@
     </div>
 
     {% if running %}
-      <p class="muted">Currently running: <strong>{{ running.task.title }}</strong> — picking another switches the timer.</p>
+      <p class="muted">Currently running: <strong>{{ running.task.title if running.task else 'Focus (no task)' }}</strong> — picking another switches the timer.</p>
     {% endif %}
 
     <p class="picker-label">Planned for today</p>
