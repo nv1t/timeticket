@@ -38,15 +38,20 @@ def test_stopping_timer_ends_pomodoro(client, app):
         assert TimeEntry.query.filter(TimeEntry.end_at.is_(None)).count() == 0
 
 
-def test_switching_tasks_moves_the_pomodoro(client, app):
+def test_switching_tasks_keeps_the_pomodoro_running(client, app):
     a = _make_task(client, app, "Task A")
     b = _make_task(client, app, "Task B")
     client.post(f"/timers/start/{a}")
+    first = _active_sessions(app)[0]
+    first_id, first_start = first.id, first.start_at
     client.post(f"/timers/start/{b}")
 
     active = _active_sessions(app)
     assert len(active) == 1  # only one work session at a time
-    assert active[0].task_id == b
+    assert active[0].task_id == b  # the task link moved
+    # ...but the countdown did NOT restart: same session, same start time.
+    assert active[0].id == first_id
+    assert active[0].start_at == first_start
 
 
 def test_setting_disables_the_link(client, app):

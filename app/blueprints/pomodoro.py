@@ -35,11 +35,14 @@ def ensure_work_session(task_id: int) -> PomodoroSession:
     """Start (or keep) a work session for ``task_id``.
 
     Called when a task timer starts so working a task also runs a Pomodoro.
-    If a work session for the same task is already active it is left running;
-    any other active session (a break, or work on another task) is ended first.
+    If a work session is already running it keeps ticking — switching tasks
+    just re-points its task link rather than restarting the countdown, so the
+    Pomodoro tracks focus time across task switches. An active break is ended
+    first before a fresh work session begins.
     """
     active = _active_session()
-    if active and active.kind == "work" and active.task_id == task_id:
+    if active and active.kind == "work":
+        active.task_id = task_id
         return active
     if active:
         active.end_at = utcnow()
