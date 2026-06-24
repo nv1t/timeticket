@@ -79,3 +79,53 @@ def test_reports_page_renders_timeline(client, app):
     assert b"Worklog" in html
     assert b"timeline" in html
     assert b"Timeline task" in html
+
+
+def test_period_navigation_shifts_range(client, app):
+    from datetime import date as _date
+
+    from app.blueprints.reports import _range_for
+    with app.app_context():
+        cur_start, cur_end = _range_for("week", 0)
+        prev_start, prev_end = _range_for("week", -1)
+        assert prev_start == cur_start - timedelta(weeks=1)
+        assert prev_end == cur_end - timedelta(weeks=1)
+        # month offset lands on the first of an earlier month
+        m_start, _ = _range_for("month", -1)
+        assert m_start.day == 1 and m_start < _date.today().replace(day=1)
+
+
+def test_edit_worklog_entry_from_report(client, app):
+    tid = _make(client, app, "Editable")
+    with app.app_context():
+        s = datetime.combine(date.today(), datetime.min.time()).replace(hour=10)
+        db.session.add(TimeEntry(task_id=tid, start_at=s, end_at=s + timedelta(minutes=20)))
+        db.session.commit()
+        eid = TimeEntry.query.filter_by(task_id=tid).first().id
+
+    r = client.post(
+        f"/reports/entries/{eid}",
+        data={"period": "week", "offset": "0",
+              "start_at": "2026-06-24T09:00", "end_at": "2026-06-24T11:00",
+              "note": "reworked"},
+    )
+    assert r.status_code == 200
+    assert b'id="report-content"' in r.data
+    with app.app_context():
+        e = db.session.get(TimeEntry, eid)
+        assert e.note == "reworked"
+        assert e.duration_seconds == 2 * 60 * 60
+
+
+def test_delete_worklog_entry_from_report(client, app):
+    tid = _make(client, app, "Deletable")
+    with app.app_context():
+        s = datetime.combine(date.today(), datetime.min.time()).replace(hour=10)
+        db.session.add(TimeEntry(task_id=tid, start_at=s, end_at=s + timedelta(minutes=20)))
+        db.session.commit()
+        eid = TimeEntry.query.filter_by(task_id=tid).first().id
+
+    r = client.post(f"/reports/entries/{eid}/delete", data={"period": "week", "offset": "0"})
+    assert r.status_code == 200
+    with app.app_context():
+        assert db.session.get(TimeEntry, eid) is None

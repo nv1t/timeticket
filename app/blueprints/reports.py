@@ -6,8 +6,9 @@ import io
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from flask import Blueprint, Response, render_template, request
+from flask import Blueprint, Response, abort, render_template, request
 
+from ..extensions import db
 from ..models import PomodoroSession, Task, TimeEntry
 
 bp = Blueprint("reports", __name__, url_prefix="/reports")
@@ -16,14 +17,25 @@ NO_PROJECT = "No project"
 NO_PROJECT_COLOR = "#94a3b8"
 
 
-def _range_for(period: str) -> tuple[date, date]:
+def _shift_month(d: date, months: int) -> date:
+    """First day of the month ``months`` away from ``d``."""
+    m = d.month - 1 + months
+    return date(d.year + m // 12, m % 12 + 1, 1)
+
+
+def _range_for(period: str, offset: int = 0) -> tuple[date, date]:
+    """Date range for ``period``, shifted by ``offset`` whole periods
+    (0 = current, -1 = previous, +1 = next)."""
     today = date.today()
     if period == "day":
-        return today, today
+        d = today + timedelta(days=offset)
+        return d, d
     if period == "month":
-        return today.replace(day=1), today
-    # default: week (Mon..today)
-    return today - timedelta(days=today.weekday()), today
+        start = _shift_month(today, offset)
+        return start, _shift_month(start, 1) - timedelta(days=1)
+    # default: week (Mon..Sun)
+    monday = today - timedelta(days=today.weekday()) + timedelta(weeks=offset)
+    return monday, monday + timedelta(days=6)
 
 
 def _parse_iso(val: str | None) -> date | None:
@@ -35,15 +47,21 @@ def _parse_iso(val: str | None) -> date | None:
         return None
 
 
-def _gather(period: str, custom_from: str | None = None, custom_to: str | None = None) -> dict:
+def _gather(
+    period: str,
+    custom_from: str | None = None,
+    custom_to: str | None = None,
+    offset: int = 0,
+) -> dict:
     cf, ct = _parse_iso(custom_from), _parse_iso(custom_to)
     if cf and ct:
         period = "custom"
+        offset = 0
         start, end = (cf, ct) if cf <= ct else (ct, cf)
     else:
         if period not in {"day", "week", "month"}:
             period = "week"
-        start, end = _range_for(period)
+        start, end = _range_for(period, offset)
     today = date.today()
     start_dt = datetime.combine(start, datetime.min.time())
     end_dt = datetime.combine(end, datetime.max.time())
@@ -153,6 +171,8 @@ def _gather(period: str, custom_from: str | None = None, custom_to: str | None =
             project = task.project if (task and task.project) else None
             items.append(
                 {
+                    "id": e.id,
+                    "note": e.note or "",
                     "start": e.start_at,
                     "end": e.end_at,
                     "running": e.end_at is None,
@@ -167,6 +187,8 @@ def _gather(period: str, custom_from: str | None = None, custom_to: str | None =
 
     return {
         "period": period,
+        "offset": offset,
+        "can_next": period != "custom" and offset < 0,
         "start": start,
         "end": end,
         "total": total,
@@ -185,15 +207,52 @@ def _gather(period: str, custom_from: str | None = None, custom_to: str | None =
     }
 
 
-@bp.get("/")
-def index():
+def _content_data() -> dict:
+    """Gather report data for the current view from the request args/form."""
     data = _gather(
-        request.args.get("period", "week"),
-        request.args.get("from"),
-        request.args.get("to"),
+        request.values.get("period", "week"),
+        request.values.get("from"),
+        request.values.get("to"),
+        request.values.get("offset", default=0, type=int),
     )
     data.pop("entries", None)
-    return render_template("reports.html", **data)
+    return data
+
+
+@bp.get("/")
+def index():
+    return render_template("reports.html", **_content_data())
+
+
+def _parse_dt_local(val: str | None):
+    if not val:
+        return None
+    try:
+        return datetime.fromisoformat(val)
+    except ValueError:
+        return None
+
+
+@bp.post("/entries/<int:entry_id>")
+def update_entry(entry_id: int):
+    """Edit a worklog entry's times/note, then re-render the report view."""
+    entry = db.session.get(TimeEntry, entry_id) or abort(404)
+    start = _parse_dt_local(request.form.get("start_at"))
+    if start is not None:
+        entry.start_at = start
+    entry.end_at = _parse_dt_local(request.form.get("end_at"))
+    entry.note = request.form.get("note", entry.note)
+    db.session.commit()
+    return render_template("partials/report_content.html", **_content_data())
+
+
+@bp.post("/entries/<int:entry_id>/delete")
+def delete_entry(entry_id: int):
+    entry = db.session.get(TimeEntry, entry_id)
+    if entry:
+        db.session.delete(entry)
+        db.session.commit()
+    return render_template("partials/report_content.html", **_content_data())
 
 
 @bp.get("/export.csv")
