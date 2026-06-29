@@ -334,17 +334,40 @@
       paintPomo();
     }).catch(function () {});
   }
+  function completePomo() {
+    // Prefer the htmx form (re-renders the panel + fires tasks-changed). Fall
+    // back to a direct POST + panel refresh if the form/htmx isn't available,
+    // so a missing form can't leave the session stranded.
+    var form = document.getElementById("pomo-complete-form");
+    if (form && window.htmx) {
+      window.htmx.trigger(form, "submit");
+    } else {
+      fetch("/pomodoro/complete", { method: "POST", headers: { "X-Requested-With": "fetch" } })
+        .then(function () {
+          if (window.htmx) { window.htmx.ajax("GET", "/pomodoro/", { target: "#pomodoro", swap: "innerHTML" }); }
+        })
+        .catch(function () {});
+    }
+  }
   function paintPomo() {
     var clock = document.getElementById("pomo-clock");
     if (!clock || !pomo.active) return;
     var left = pomo.remaining - (Date.now() - pomo.since) / 1000;
     clock.textContent = fmt(left);
-    if (left <= 0 && !pomo._fired) {
-      pomo._fired = true;
-      if (soundEnabled()) { playAlarm(pomo.kind); }
-      notify((pomo.kind || "Session").replace("_", " ") + " finished!");
-      var form = document.getElementById("pomo-complete-form");
-      if (form && window.htmx) { window.htmx.trigger(form, "submit"); }
+    if (left <= 0) {
+      if (!pomo._fired) {
+        pomo._fired = true;
+        if (soundEnabled()) { playAlarm(pomo.kind); }
+        notify((pomo.kind || "Session").replace("_", " ") + " finished!");
+      }
+      // Self-heal: keep retrying completion (throttled) until the server
+      // confirms the session ended. A single dropped submit used to leave the
+      // clock stuck at 00:00 with no way forward but a page reload.
+      var now = Date.now();
+      if (!pomo._lastComplete || now - pomo._lastComplete > 4000) {
+        pomo._lastComplete = now;
+        completePomo();
+      }
     }
   }
 
@@ -352,6 +375,10 @@
   setInterval(function () { paintTimer(); paintPomo(); }, 1000);
   // Resync with server periodically (cheap, single-user self-host).
   setInterval(function () { if (timerState.running) syncTimer(); }, 30000);
+  // Pomodoro watchdog: re-check the server even when no swap happened, so a
+  // session that finished while the tab was backgrounded (or whose completion
+  // submit failed) gets reconciled and retried instead of sticking at zero.
+  setInterval(function () { if (document.getElementById("pomodoro-card")) syncPomo(); }, 20000);
 
   // ---- drag & drop reordering / replanning -----------------------------
   // Today and Backlog share a Sortable group, so dragging a task between them
