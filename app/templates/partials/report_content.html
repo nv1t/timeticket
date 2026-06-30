@@ -163,6 +163,70 @@
 </div>
 
 <div class="card">
+  <div class="tl-day-head" style="border:0;padding-top:0">
+    <h3 style="margin:0">Office sessions — clock in/out</h3>
+    <span>{{ office_total | fmt_duration }}</span>
+  </div>
+  <p class="muted empty-hint" style="margin-top:-.4rem">Click a session to fix its times, or add one you forgot.</p>
+
+  <details class="tl-entry-wrap office-add">
+    <summary class="tl-entry"><span class="tl-title">＋ Add a session</span></summary>
+    <form class="tl-edit" hx-post="{{ url_for('reports.add_office_session') }}"
+          hx-target="#report-content" hx-swap="outerHTML">
+      <input type="hidden" name="period" value="{{ period }}">
+      <input type="hidden" name="offset" value="{{ offset }}">
+      <input type="hidden" name="from" value="{{ start.isoformat() if period == 'custom' else '' }}">
+      <input type="hidden" name="to" value="{{ end.isoformat() if period == 'custom' else '' }}">
+      {% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}
+      {% if tag_id %}<input type="hidden" name="tag_id" value="{{ tag_id }}">{% endif %}
+      <label>Clock in<input type="datetime-local" name="start_at" required></label>
+      <label>Clock out<input type="datetime-local" name="end_at" required></label>
+      <label class="tl-edit-note">Note<input type="text" name="note" placeholder="optional note"></label>
+      <div class="tl-edit-actions"><button class="primary" type="submit">Add</button></div>
+    </form>
+  </details>
+
+  {% if office_log %}
+  <div class="timeline">
+    {% for s in office_log %}
+    <details class="tl-entry-wrap">
+      <summary class="tl-entry">
+        <span class="tl-time">{{ s.start.strftime('%a %-d, %H:%M') }}–{{ s.end.strftime('%H:%M') if s.end else 'now' }}</span>
+        <span class="tl-dot" style="background: {{ '#22c55e' if s.running else '#6366f1' }}"></span>
+        <span class="tl-body">
+          <span class="tl-title">{{ 'Clocked in' if s.running else 'Office session' }}</span>
+          {% if s.note %}<span class="muted tl-proj">— {{ s.note }}</span>{% endif %}
+        </span>
+        <span class="tl-dur {{ 'running' if s.running }}">{{ s.secs | fmt_duration }}</span>
+      </summary>
+      <form class="tl-edit" hx-post="{{ url_for('reports.update_office_session', session_id=s.id) }}"
+            hx-target="#report-content" hx-swap="outerHTML">
+        <input type="hidden" name="period" value="{{ period }}">
+        <input type="hidden" name="offset" value="{{ offset }}">
+        <input type="hidden" name="from" value="{{ start.isoformat() if period == 'custom' else '' }}">
+        <input type="hidden" name="to" value="{{ end.isoformat() if period == 'custom' else '' }}">
+        {% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}
+        {% if tag_id %}<input type="hidden" name="tag_id" value="{{ tag_id }}">{% endif %}
+        <label>Clock in<input type="datetime-local" name="start_at" value="{{ s.start.strftime('%Y-%m-%dT%H:%M') }}" required></label>
+        <label>Clock out<input type="datetime-local" name="end_at" value="{{ s.end.strftime('%Y-%m-%dT%H:%M') if s.end else '' }}"></label>
+        <label class="tl-edit-note">Note<input type="text" name="note" value="{{ s.note }}" placeholder="optional note"></label>
+        <div class="tl-edit-actions">
+          <button class="primary" type="submit">Save</button>
+          <button class="danger" type="button"
+                  hx-post="{{ url_for('reports.delete_office_session', session_id=s.id) }}"
+                  hx-target="#report-content" hx-swap="outerHTML"
+                  hx-confirm="Delete this office session?">Delete</button>
+        </div>
+      </form>
+    </details>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted empty-hint">No office sessions in this range.</p>
+  {% endif %}
+</div>
+
+<div class="card">
   <h3>Top tasks — where the time went</h3>
   {% if top_tasks %}
   <div class="project-bars">

@@ -6,7 +6,7 @@ import io
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from flask import Blueprint, Response, abort, render_template, request
+from flask import Blueprint, Response, abort, make_response, render_template, request
 
 from ..extensions import db
 from ..models import OfficeSession, PomodoroSession, Project, Tag, Task, TimeEntry
@@ -239,6 +239,19 @@ def _gather(
         d["office_secs"] = office_secs_by_day.get(d["date"], 0)
     utilization = (total / office_total * 100) if office_total else 0
 
+    # Editable list of clock-in/out spans (most recent first).
+    office_log = [
+        {
+            "id": s.id,
+            "start": s.start_at,
+            "end": s.end_at,
+            "running": s.end_at is None,
+            "secs": s.duration_seconds,
+            "note": s.note or "",
+        }
+        for s in sorted(office_sessions, key=lambda x: x.start_at, reverse=True)
+    ]
+
     # Worklog timeline: entries grouped by day (most recent first), each day's
     # entries in chronological order.
     by_day_entries: dict[date, list] = defaultdict(list)
@@ -287,6 +300,7 @@ def _gather(
         "daily_avg": daily_avg,
         "office_total": office_total,
         "utilization": utilization,
+        "office_log": office_log,
         "worklog": worklog,
         "entries": entries,
         # Filter state + options for the filter controls.
@@ -346,6 +360,50 @@ def delete_entry(entry_id: int):
         db.session.delete(entry)
         db.session.commit()
     return render_template("partials/report_content.html", **_content_data())
+
+
+# ----------------------------------------------------- office (clock) sessions
+
+def _office_response():
+    """Re-render the report and nudge the header clock to re-total."""
+    resp = make_response(render_template("partials/report_content.html", **_content_data()))
+    resp.headers["HX-Trigger"] = "office-refresh"
+    return resp
+
+
+@bp.post("/office")
+def add_office_session():
+    """Add a clock-in/out span you forgot to record (both times required)."""
+    start = _parse_dt_local(request.form.get("start_at"))
+    end = _parse_dt_local(request.form.get("end_at"))
+    if start and end:
+        db.session.add(
+            OfficeSession(start_at=start, end_at=end, note=request.form.get("note", ""))
+        )
+        db.session.commit()
+    return _office_response()
+
+
+@bp.post("/office/<int:session_id>")
+def update_office_session(session_id: int):
+    """Fix a session's clock-in/out times (e.g. a forgotten clock-out)."""
+    session = db.session.get(OfficeSession, session_id) or abort(404)
+    start = _parse_dt_local(request.form.get("start_at"))
+    if start is not None:
+        session.start_at = start
+    session.end_at = _parse_dt_local(request.form.get("end_at"))  # blank -> still open
+    session.note = request.form.get("note", session.note)
+    db.session.commit()
+    return _office_response()
+
+
+@bp.post("/office/<int:session_id>/delete")
+def delete_office_session(session_id: int):
+    session = db.session.get(OfficeSession, session_id)
+    if session:
+        db.session.delete(session)
+        db.session.commit()
+    return _office_response()
 
 
 @bp.get("/export.csv")
