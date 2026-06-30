@@ -9,12 +9,14 @@ from datetime import date, datetime, timedelta
 from flask import Blueprint, Response, abort, render_template, request
 
 from ..extensions import db
-from ..models import OfficeSession, PomodoroSession, Task, TimeEntry
+from ..models import OfficeSession, PomodoroSession, Project, Tag, Task, TimeEntry
 
 bp = Blueprint("reports", __name__, url_prefix="/reports")
 
 NO_PROJECT = "No project"
 NO_PROJECT_COLOR = "#94a3b8"
+NO_TAG = "Untagged"
+NO_TAG_COLOR = "#94a3b8"
 
 
 def _shift_month(d: date, months: int) -> date:
@@ -52,6 +54,8 @@ def _gather(
     custom_from: str | None = None,
     custom_to: str | None = None,
     offset: int = 0,
+    project_id: int | None = None,
+    tag_id: int | None = None,
 ) -> dict:
     cf, ct = _parse_iso(custom_from), _parse_iso(custom_to)
     if cf and ct:
@@ -66,15 +70,24 @@ def _gather(
     start_dt = datetime.combine(start, datetime.min.time())
     end_dt = datetime.combine(end, datetime.max.time())
 
-    entries = (
-        TimeEntry.query.filter(TimeEntry.start_at >= start_dt, TimeEntry.start_at <= end_dt)
-        .all()
-    )
+    # Optional project/tag filters narrow the whole report ("how much time on
+    # what"). Both join Task, so taskless entries drop out when a filter is on.
+    q = TimeEntry.query.filter(TimeEntry.start_at >= start_dt, TimeEntry.start_at <= end_dt)
+    if project_id or tag_id:
+        q = q.join(Task)
+        if project_id:
+            q = q.filter(Task.project_id == project_id)
+        if tag_id:
+            q = q.filter(Task.tags.any(Tag.id == tag_id))
+    entries = q.all()
 
     total = 0
     by_project: dict[str, int] = defaultdict(int)
     by_day_secs: dict[date, int] = defaultdict(int)
     project_color: dict[str, str] = {NO_PROJECT: NO_PROJECT_COLOR}
+    by_tag: dict[str, int] = defaultdict(int)
+    tag_color: dict[str, str] = {NO_TAG: NO_TAG_COLOR}
+    by_task: dict[int, dict] = {}
     for e in entries:
         secs = e.duration_seconds
         total += secs
@@ -86,6 +99,30 @@ def _gather(
             name = NO_PROJECT
         by_project[name] += secs
         by_day_secs[e.start_at.date()] += secs
+
+        # Time by tag: an entry's seconds count toward each of its task's tags,
+        # so multi-tag tasks add to several rows (totals can exceed the grand
+        # total — these are "how much time touched this tag", not a partition).
+        tags = task.tags if task else []
+        if tags:
+            for t in tags:
+                by_tag[t.name] += secs
+                tag_color[t.name] = t.color or NO_TAG_COLOR
+        else:
+            by_tag[NO_TAG] += secs
+
+        # Time by task — the headline "what did I spend time on" breakdown.
+        if task:
+            row = by_task.setdefault(
+                task.id,
+                {
+                    "title": task.title,
+                    "project": task.project.name if task.project else None,
+                    "color": (task.project.color if task.project else NO_PROJECT_COLOR),
+                    "secs": 0,
+                },
+            )
+            row["secs"] += secs
 
     # A complete day-by-day series (zeros included) for the column chart.
     day_series = []
@@ -121,9 +158,35 @@ def _gather(
         acc += r["pct"]
     donut_css = ", ".join(segments) if segments else "var(--border) 0% 100%"
 
-    # Estimate vs actual (tasks with an estimate and some activity).
+    # Tag rows (bars, not a donut: tags overlap so they don't partition time).
+    tag_rows = []
+    for name, secs in sorted(by_tag.items(), key=lambda kv: kv[1], reverse=True):
+        if secs == 0:
+            continue
+        tag_rows.append(
+            {
+                "name": name,
+                "secs": secs,
+                "color": tag_color.get(name, NO_TAG_COLOR),
+                "pct": (secs / total * 100) if total else 0,
+            }
+        )
+
+    # Top tasks by time spent.
+    task_rows = sorted(by_task.values(), key=lambda r: r["secs"], reverse=True)
+    for r in task_rows:
+        r["pct"] = (r["secs"] / total * 100) if total else 0
+    top_tasks = task_rows[:10]
+
+    # Estimate vs actual (tasks with an estimate and some activity). Honour the
+    # project/tag filter so it stays relevant to the current view.
+    est_q = Task.query.filter(Task.estimate_minutes.isnot(None))
+    if project_id:
+        est_q = est_q.filter(Task.project_id == project_id)
+    if tag_id:
+        est_q = est_q.filter(Task.tags.any(Tag.id == tag_id))
     est_actual = []
-    for task in Task.query.filter(Task.estimate_minutes.isnot(None)).all():
+    for task in est_q.all():
         actual = task.tracked_seconds
         if actual == 0 and not task.done:
             continue
@@ -150,11 +213,16 @@ def _gather(
         PomodoroSession.start_at >= start_dt,
         PomodoroSession.start_at <= end_dt,
     ).count()
-    tasks_done = Task.query.filter(
+    done_q = Task.query.filter(
         Task.completed_at.isnot(None),
         Task.completed_at >= start_dt,
         Task.completed_at <= end_dt,
-    ).count()
+    )
+    if project_id:
+        done_q = done_q.filter(Task.project_id == project_id)
+    if tag_id:
+        done_q = done_q.filter(Task.tags.any(Tag.id == tag_id))
+    tasks_done = done_q.count()
     active_days = sum(1 for d in day_series if d["secs"] > 0)
     daily_avg = (total // active_days) if active_days else 0
 
@@ -207,6 +275,8 @@ def _gather(
         "total": total,
         "project_rows": project_rows,
         "donut_css": donut_css,
+        "tag_rows": tag_rows,
+        "top_tasks": top_tasks,
         "day_series": day_series,
         "max_day": max_day,
         "est_actual": est_actual[:8],
@@ -219,6 +289,12 @@ def _gather(
         "utilization": utilization,
         "worklog": worklog,
         "entries": entries,
+        # Filter state + options for the filter controls.
+        "project_id": project_id,
+        "tag_id": tag_id,
+        "filtered": bool(project_id or tag_id),
+        "all_projects": Project.query.order_by(Project.name).all(),
+        "all_tags": Tag.query.order_by(Tag.name).all(),
     }
 
 
@@ -229,6 +305,8 @@ def _content_data() -> dict:
         request.values.get("from"),
         request.values.get("to"),
         request.values.get("offset", default=0, type=int),
+        request.values.get("project_id", type=int),
+        request.values.get("tag_id", type=int),
     )
     data.pop("entries", None)
     return data
@@ -273,16 +351,24 @@ def delete_entry(entry_id: int):
 @bp.get("/export.csv")
 def export_csv():
     period = request.args.get("period", "week")
-    data = _gather(period, request.args.get("from"), request.args.get("to"))
+    data = _gather(
+        period,
+        request.args.get("from"),
+        request.args.get("to"),
+        request.args.get("offset", default=0, type=int),
+        request.args.get("project_id", type=int),
+        request.args.get("tag_id", type=int),
+    )
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["task", "project", "start", "end", "seconds", "source"])
+    w.writerow(["task", "project", "tags", "start", "end", "seconds", "source"])
     for e in sorted(data["entries"], key=lambda x: x.start_at):
         task = e.task
         w.writerow(
             [
                 task.title if task else "",
                 task.project.name if (task and task.project) else "",
+                " ".join(t.name for t in task.tags) if task else "",
                 e.start_at.isoformat(timespec="seconds"),
                 e.end_at.isoformat(timespec="seconds") if e.end_at else "",
                 e.duration_seconds,

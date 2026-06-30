@@ -5,13 +5,13 @@
     <div class="period-nav">
       {% if period != 'custom' %}
         <a class="icon-btn" title="Previous {{ period }}"
-           href="{{ url_for('reports.index', period=period, offset=offset - 1) }}">‹</a>
+           href="{{ url_for('reports.index', period=period, offset=offset - 1, project_id=project_id or None, tag_id=tag_id or None) }}">‹</a>
       {% endif %}
       <p class="muted page-sub">{{ start.strftime('%b %-d') }} – {{ end.strftime('%b %-d, %Y') }}</p>
       {% if period != 'custom' %}
         {% if can_next %}
           <a class="icon-btn" title="Next {{ period }}"
-             href="{{ url_for('reports.index', period=period, offset=offset + 1) }}">›</a>
+             href="{{ url_for('reports.index', period=period, offset=offset + 1, project_id=project_id or None, tag_id=tag_id or None) }}">›</a>
         {% else %}
           <span class="icon-btn disabled" aria-disabled="true">›</span>
         {% endif %}
@@ -21,7 +21,7 @@
   <div class="head-actions">
     <div class="period-tabs">
       {% for key, lbl in [('day','Day'),('week','Week'),('month','Month')] %}
-        <a href="{{ url_for('reports.index', period=key) }}"
+        <a href="{{ url_for('reports.index', period=key, project_id=project_id or None, tag_id=tag_id or None) }}"
            class="tab {{ 'active' if period == key }}">{{ lbl }}</a>
       {% endfor %}
       <span class="tab {{ 'active' if period == 'custom' }}">Custom</span>
@@ -30,11 +30,38 @@
       <input type="date" name="from" value="{{ start.isoformat() if period == 'custom' else '' }}" required>
       <span class="muted">→</span>
       <input type="date" name="to" value="{{ end.isoformat() if period == 'custom' else '' }}" required>
+      {% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}
+      {% if tag_id %}<input type="hidden" name="tag_id" value="{{ tag_id }}">{% endif %}
       <button class="btn-ghost" type="submit">Apply</button>
     </form>
-    <a class="btn-ghost" href="{{ url_for('reports.export_csv', period=period, **{'from': start.isoformat(), 'to': end.isoformat()}) }}">⬇ CSV</a>
+    <a class="btn-ghost" href="{{ url_for('reports.export_csv', period=period, offset=offset, project_id=project_id or None, tag_id=tag_id or None, **{'from': start.isoformat(), 'to': end.isoformat()}) }}">⬇ CSV</a>
   </div>
 </div>
+
+<form class="filter-bar" method="get" action="{{ url_for('reports.index') }}">
+  <input type="hidden" name="period" value="{{ period }}">
+  <input type="hidden" name="offset" value="{{ offset }}">
+  {% if period == 'custom' %}
+    <input type="hidden" name="from" value="{{ start.isoformat() }}">
+    <input type="hidden" name="to" value="{{ end.isoformat() }}">
+  {% endif %}
+  <span class="filter-ico">🔍</span>
+  <select name="project_id" onchange="this.form.requestSubmit()">
+    <option value="">All projects</option>
+    {% for p in all_projects %}
+      <option value="{{ p.id }}" {{ 'selected' if project_id == p.id }}>{{ p.name }}</option>
+    {% endfor %}
+  </select>
+  <select name="tag_id" onchange="this.form.requestSubmit()">
+    <option value="">All tags</option>
+    {% for t in all_tags %}
+      <option value="{{ t.id }}" {{ 'selected' if tag_id == t.id }}>#{{ t.name }}</option>
+    {% endfor %}
+  </select>
+  {% if filtered %}
+    <a class="btn-ghost filter-clear" href="{{ url_for('reports.index', period=period, offset=offset) }}">✕ Clear</a>
+  {% endif %}
+</form>
 
 <div class="kpis">
   <div class="kpi">
@@ -112,6 +139,8 @@
           <input type="hidden" name="offset" value="{{ offset }}">
           <input type="hidden" name="from" value="{{ start.isoformat() if period == 'custom' else '' }}">
           <input type="hidden" name="to" value="{{ end.isoformat() if period == 'custom' else '' }}">
+          {% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}
+          {% if tag_id %}<input type="hidden" name="tag_id" value="{{ tag_id }}">{% endif %}
           <label>Start<input type="datetime-local" name="start_at" value="{{ e.start.strftime('%Y-%m-%dT%H:%M') }}" required></label>
           <label>End<input type="datetime-local" name="end_at" value="{{ e.end.strftime('%Y-%m-%dT%H:%M') if e.end else '' }}"></label>
           <label class="tl-edit-note">Note<input type="text" name="note" value="{{ e.note }}" placeholder="optional note"></label>
@@ -131,6 +160,24 @@
   {% else %}
   <p class="muted empty-hint">No time entries in this range.</p>
   {% endif %}
+</div>
+
+<div class="card">
+  <h3>Top tasks — where the time went</h3>
+  {% if top_tasks %}
+  <div class="project-bars">
+    {% for r in top_tasks %}
+    <div class="bar-row">
+      <span class="legend-dot" style="background: {{ r.color }}"></span>
+      <span class="bar-label" title="{{ r.title }}{% if r.project %} · {{ r.project }}{% endif %}">
+        {{ r.title }}{% if r.project %}<span class="muted"> · {{ r.project }}</span>{% endif %}
+      </span>
+      <span class="bar"><span style="width: {{ r.pct | round(1) }}%; background: {{ r.color }}"></span></span>
+      <span class="bar-val">{{ r.secs | fmt_duration }} · {{ r.pct | round(0) | int }}%</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="muted empty-hint">No task time in this range{{ ' for this filter' if filtered }}.</p>{% endif %}
 </div>
 
 <div class="grid">
@@ -157,6 +204,23 @@
         </div>
       </div>
       {% else %}<p class="muted empty-hint">No projects tracked in this range.</p>{% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Time by tag</h3>
+      {% if tag_rows %}
+      <p class="muted empty-hint" style="margin-top:-.4rem">A task's time counts toward each of its tags, so these can overlap.</p>
+      <div class="project-bars">
+        {% for r in tag_rows %}
+        <div class="bar-row">
+          <span class="legend-dot" style="background: {{ r.color }}"></span>
+          <span class="bar-label" title="{{ r.name }}">{% if r.name != 'Untagged' %}#{% endif %}{{ r.name }}</span>
+          <span class="bar"><span style="width: {{ r.pct | round(1) }}%; background: {{ r.color }}"></span></span>
+          <span class="bar-val">{{ r.secs | fmt_duration }} · {{ r.pct | round(0) | int }}%</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="muted empty-hint">No tagged time in this range.</p>{% endif %}
     </div>
   </section>
 
