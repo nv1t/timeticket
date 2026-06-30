@@ -17,6 +17,7 @@ from flask import (
 from ..extensions import db
 from ..models import (
     DEFAULT_SETTINGS,
+    OfficeSession,
     PomodoroSession,
     Project,
     ProjectTemplate,
@@ -76,9 +77,12 @@ def today_summary():
         Task.completed_at >= start,
         Task.completed_at <= end,
     ).count()
+    from .office import office_seconds_on
+
     return render_template(
         "partials/today_summary.html",
         tracked=tracked,
+        office=office_seconds_on(date.today()),
         pomodoros=pomodoros,
         pomodoros_started=pomodoros_started,
         completed=completed,
@@ -162,6 +166,7 @@ def export_json():
         "tasks": [t.to_dict() for t in Task.query.all()],
         "time_entries": [e.to_dict() for e in TimeEntry.query.all()],
         "pomodoro_sessions": [s.to_dict() for s in PomodoroSession.query.all()],
+        "office_sessions": [s.to_dict() for s in OfficeSession.query.all()],
         "templates": [t.to_dict() for t in ProjectTemplate.query.all()],
     }
     body = json.dumps(payload, indent=2)
@@ -194,6 +199,7 @@ def import_json():
     data = json.loads(file.read().decode("utf-8"))
 
     # Wipe-and-replace import (full restore semantics).
+    OfficeSession.query.delete()
     PomodoroSession.query.delete()
     TimeEntry.query.delete()
     db.session.execute(db.text("DELETE FROM task_tags"))
@@ -263,6 +269,15 @@ def import_json():
                 end_at=_parse_dt(s.get("end_at")),
                 planned_seconds=s.get("planned_seconds", 1500),
                 completed=s.get("completed", False),
+            )
+        )
+    for s in data.get("office_sessions", []):
+        db.session.add(
+            OfficeSession(
+                id=s["id"],
+                start_at=_parse_dt(s.get("start_at")),
+                end_at=_parse_dt(s.get("end_at")),
+                note=s.get("note", ""),
             )
         )
     db.session.commit()

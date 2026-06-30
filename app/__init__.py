@@ -24,13 +24,14 @@ def create_app(config_object: type[Config] = Config) -> Flask:
     csrf.init_app(app)
 
     from . import models  # noqa: F401  (register models)
-    from .blueprints import auth, main, manage, pomodoro, reports, tasks, timers
+    from .blueprints import auth, main, manage, office, pomodoro, reports, tasks, timers
 
     app.register_blueprint(main.bp)
     app.register_blueprint(auth.bp)
     app.register_blueprint(tasks.bp)
     app.register_blueprint(timers.bp)
     app.register_blueprint(pomodoro.bp)
+    app.register_blueprint(office.bp)
     app.register_blueprint(reports.bp)
     app.register_blueprint(manage.bp)
 
@@ -137,11 +138,14 @@ def _register_jinja_helpers(app: Flask) -> None:
 
     from .models import Project, Tag, all_settings
 
+    from .blueprints.office import clock_context
+
     @app.context_processor
     def inject_globals():
         settings = all_settings()
         return {
             "settings": settings,
+            "office_clock": clock_context(),
             "theme": settings.get("theme", "dark"),
             "auth_enabled": bool(
                 app.config.get("AUTH_PASSWORD") or app.config.get("AUTH_PASSWORD_HASH")

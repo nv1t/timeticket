@@ -1,0 +1,29 @@
+{# Header office clock. Shows TODAY'S TOTAL office time across every
+   clock-in/out cycle. JS ticks #office-time = data-base (finished time today)
+   + the live session (data-start, only while clocked in). The widget
+   re-renders itself on `office-refresh` (e.g. after an auto-clock-in). #}
+<div id="office-clock" class="office-clock {{ 'is-in' if office_clock.clock }}"
+     hx-get="{{ url_for('office.panel') }}"
+     hx-trigger="office-refresh from:body"
+     hx-swap="outerHTML">
+  {% if office_clock.clock or office_clock.today_secs %}
+    <span class="office-dot {{ 'live' if office_clock.clock }}"
+          title="{{ 'Clocked in' if office_clock.clock else 'Clocked out' }}"></span>
+    <span class="office-time" id="office-time"
+          data-base="{{ office_clock.closed_secs }}"
+          {% if office_clock.clock %}data-start="{{ office_clock.clock.start_at.isoformat() }}Z"{% endif %}
+          title="Total office time today">{{ office_clock.today_secs | fmt_duration }}</span>
+  {% endif %}
+  {% if office_clock.clock %}
+    <form hx-post="{{ url_for('office.clock_out') }}"
+          hx-target="#office-clock" hx-swap="outerHTML" class="inline">
+      <button class="office-btn" title="Clock out — you can clock back in later">⏏ Out</button>
+    </form>
+  {% else %}
+    <form hx-post="{{ url_for('office.clock_in') }}"
+          hx-target="#office-clock" hx-swap="outerHTML" class="inline">
+      <button class="office-btn ghost" title="Clock in — start an office session">
+        🏢 {{ 'Clock in again' if office_clock.today_secs else 'Clock in' }}</button>
+    </form>
+  {% endif %}
+</div>

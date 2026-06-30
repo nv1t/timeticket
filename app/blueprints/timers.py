@@ -7,6 +7,7 @@ from flask import Blueprint, abort, jsonify, make_response, render_template, req
 
 from ..extensions import db
 from ..models import Task, TimeEntry, get_setting, utcnow
+from .office import ensure_clocked_in
 from .pomodoro import ensure_work_session
 from .tasks import planner_context, render_planner
 
@@ -18,9 +19,10 @@ def _link_pomodoro() -> bool:
 
 
 def _with_pomodoro_refresh(body, status=200):
-    """Tell htmx to refresh the Pomodoro panel, planner, and today summary."""
+    """Tell htmx to refresh the Pomodoro panel, planner, today summary, and the
+    office clock (which may have auto-clocked-in)."""
     resp = make_response(body, status)
-    resp.headers["HX-Trigger"] = "pomodoro-refresh, tasks-changed"
+    resp.headers["HX-Trigger"] = "pomodoro-refresh, tasks-changed, office-refresh"
     return resp
 
 
@@ -54,6 +56,8 @@ def start(task_id: int):
     # Working a task also runs a Pomodoro work session (unless disabled).
     if _link_pomodoro():
         ensure_work_session(task_id)
+    # ...and means you're at work: auto clock-in if you forgot.
+    ensure_clocked_in()
     db.session.commit()
     if request.args.get("view") == "planner":
         body = render_planner()

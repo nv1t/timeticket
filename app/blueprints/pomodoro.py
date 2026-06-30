@@ -7,6 +7,7 @@ from flask import Blueprint, jsonify, make_response, render_template, request
 
 from ..extensions import db
 from ..models import PomodoroSession, Task, TimeEntry, get_setting, utcnow
+from .office import ensure_clocked_in
 
 bp = Blueprint("pomodoro", __name__, url_prefix="/pomodoro")
 
@@ -112,6 +113,9 @@ def start():
     elif running:
         running.end_at = utcnow()
 
+    # A Pomodoro means you're at work: auto clock-in if you forgot.
+    ensure_clocked_in()
+
     db.session.commit()
     return _render_after_change()
 
@@ -151,7 +155,8 @@ def _render_after_change():
     # Stopping/completing a session closes the linked task's time entry, so
     # refresh the planner and today summary to drop the running-timer state.
     resp = make_response(body)
-    resp.headers["HX-Trigger"] = "tasks-changed"
+    # office-refresh: starting a session may have auto-clocked-in.
+    resp.headers["HX-Trigger"] = "tasks-changed, office-refresh"
     return resp
 
 

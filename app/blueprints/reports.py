@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from flask import Blueprint, Response, abort, render_template, request
 
 from ..extensions import db
-from ..models import PomodoroSession, Task, TimeEntry
+from ..models import OfficeSession, PomodoroSession, Task, TimeEntry
 
 bp = Blueprint("reports", __name__, url_prefix="/reports")
 
@@ -158,6 +158,19 @@ def _gather(
     active_days = sum(1 for d in day_series if d["secs"] > 0)
     daily_avg = (total // active_days) if active_days else 0
 
+    # Office (presence) time vs. tracked task time — how much of the time at
+    # work was attributed to tasks. Office sessions are independent of entries.
+    office_sessions = OfficeSession.query.filter(
+        OfficeSession.start_at >= start_dt, OfficeSession.start_at <= end_dt
+    ).all()
+    office_secs_by_day: dict[date, int] = defaultdict(int)
+    for s in office_sessions:
+        office_secs_by_day[s.start_at.date()] += s.duration_seconds
+    office_total = sum(office_secs_by_day.values())
+    for d in day_series:
+        d["office_secs"] = office_secs_by_day.get(d["date"], 0)
+    utilization = (total / office_total * 100) if office_total else 0
+
     # Worklog timeline: entries grouped by day (most recent first), each day's
     # entries in chronological order.
     by_day_entries: dict[date, list] = defaultdict(list)
@@ -202,6 +215,8 @@ def _gather(
         "tasks_done": tasks_done,
         "active_days": active_days,
         "daily_avg": daily_avg,
+        "office_total": office_total,
+        "utilization": utilization,
         "worklog": worklog,
         "entries": entries,
     }

@@ -229,6 +229,18 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 }
 .mini-timer .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); animation: pulse 1.5s infinite; flex-shrink: 0; }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+
+/* Office (presence) clock — clock in / out, independent of task timers. */
+.office-clock { display: flex; align-items: center; gap: .45rem; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.office-clock.is-in {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: .4rem .6rem;
+}
+.office-clock .office-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted, #94a3b8); flex-shrink: 0; }
+.office-clock .office-dot.live { background: #22c55e; animation: pulse 1.5s infinite; }
+.office-clock .office-time { flex: 1; }
+.office-btn { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: .35rem .55rem; cursor: pointer; color: var(--text); font-size: .82rem; }
+.office-btn:hover { background: var(--surface-3, var(--border)); }
+.office-btn.ghost { width: 100%; text-align: left; }
 .hidden { display: none !important; }
 
 .settings-form { display: flex; flex-direction: column; gap: .6rem; max-width: 320px; }

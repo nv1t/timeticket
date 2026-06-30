@@ -154,6 +154,43 @@ class TimeEntry(db.Model):
         }
 
 
+class OfficeSession(db.Model):
+    """A clock-in/clock-out span — true presence ("office") time.
+
+    Deliberately independent of :class:`TimeEntry` (per-task tracking) and
+    :class:`PomodoroSession` (focus): it answers "how long was I working?"
+    regardless of which task, so it never feeds per-task or per-project totals.
+    A row with ``end_at IS NULL`` means currently clocked in.
+    """
+
+    id = db.Column(db.Integer, primary_key=True)
+    start_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    end_at = db.Column(db.DateTime)  # NULL == clocked in
+    note = db.Column(db.String(500), default="")
+
+    @property
+    def running(self) -> bool:
+        return self.end_at is None
+
+    @property
+    def duration_seconds(self) -> int:
+        end = self.end_at or utcnow()
+        start = self.start_at
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=UTC)
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=UTC)
+        return max(0, int((end - start).total_seconds()))
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "start_at": self.start_at.isoformat() if self.start_at else None,
+            "end_at": self.end_at.isoformat() if self.end_at else None,
+            "note": self.note,
+        }
+
+
 class Attachment(db.Model):
     """A file attached to a task. The bytes live on disk under DATA_DIR;
     only metadata is stored here."""

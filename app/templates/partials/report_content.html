@@ -53,6 +53,14 @@
     <span class="kpi-icon" style="background:#fef3c7">📈</span>
     <div><div class="kpi-value">{{ daily_avg | fmt_duration }}</div><div class="kpi-label">Daily average ({{ active_days }}d active)</div></div>
   </div>
+  <div class="kpi">
+    <span class="kpi-icon" style="background:#e0e7ff">🏢</span>
+    <div><div class="kpi-value">{{ office_total | fmt_duration }}</div><div class="kpi-label">Office time</div></div>
+  </div>
+  <div class="kpi">
+    <span class="kpi-icon" style="background:#cffafe">🎯</span>
+    <div><div class="kpi-value">{% if office_total %}{{ utilization | round(0) | int }}%{% else %}—{% endif %}</div><div class="kpi-label">Tracked of office</div></div>
+  </div>
 </div>
 
 <div class="card">

@@ -371,8 +371,24 @@
     }
   }
 
+  // ---- office clock -----------------------------------------------------
+  // The header widget carries the session's absolute start time, so we can
+  // tick the elapsed display purely client-side (no drift, no polling). The
+  // widget re-renders itself on `office-refresh` when state changes.
+  function paintOffice() {
+    var el = document.getElementById("office-time");
+    if (!el) return;
+    var secs = parseInt(el.getAttribute("data-base") || "0", 10);
+    var startAttr = el.getAttribute("data-start");  // present only while clocked in
+    if (startAttr) {
+      var start = Date.parse(startAttr);
+      if (!isNaN(start)) secs += (Date.now() - start) / 1000;
+    }
+    el.textContent = fmt(secs);
+  }
+
   // ---- 1s tick ----------------------------------------------------------
-  setInterval(function () { paintTimer(); paintPomo(); }, 1000);
+  setInterval(function () { paintTimer(); paintPomo(); paintOffice(); }, 1000);
   // Resync with server periodically (cheap, single-user self-host).
   setInterval(function () { if (timerState.running) syncTimer(); }, 30000);
   // Pomodoro watchdog: re-check the server even when no swap happened, so a
@@ -827,7 +843,7 @@
   // ---- wire up ----------------------------------------------------------
   function boot() {
     pomo._fired = false;
-    syncTimer(); syncPomo(); initSortable(); initTagAutocomplete(); applyPomoCollapse();
+    syncTimer(); syncPomo(); paintOffice(); initSortable(); initTagAutocomplete(); applyPomoCollapse();
     syncReminders();
     if ("Notification" in window && Notification.permission === "default") {
       Notification.requestPermission();
@@ -842,6 +858,7 @@
   document.body.addEventListener("htmx:afterSwap", function (evt) {
     pomo._fired = false;
     syncTimer();
+    paintOffice();
     if (evt.target && (evt.target.id === "pomodoro" || evt.target.closest && evt.target.closest("#pomodoro"))) {
       syncPomo();
       applyPomoCollapse();
