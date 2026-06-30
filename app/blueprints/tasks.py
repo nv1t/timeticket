@@ -429,6 +429,10 @@ def _mark_done(task: Task):
         return
     task.done = True
     task.completed_at = utcnow()
+    # Finishing the work stops its clock: close any running timer on this task.
+    running = _running_entry()
+    if running and running.task_id == task.id:
+        running.end_at = task.completed_at
     if task.recurrence:
         clone = Task(
             title=task.title,

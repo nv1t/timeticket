@@ -28,6 +28,30 @@ def test_done_tasks_go_to_done_section(client, app):
         assert "Finish me" in [t.title for t in ctx["done_tasks"]]
 
 
+def test_completing_task_stops_its_running_timer(client, app):
+    tid = _make(client, app, "Tracked + finished")
+    client.post(f"/timers/start/{tid}")
+    with app.app_context():
+        assert TimeEntry.query.filter(TimeEntry.end_at.is_(None)).count() == 1
+
+    client.post(f"/tasks/{tid}/toggle")  # mark done
+    with app.app_context():
+        # the timer for the completed task is closed
+        assert TimeEntry.query.filter(TimeEntry.end_at.is_(None)).count() == 0
+        entry = TimeEntry.query.filter_by(task_id=tid).first()
+        assert entry.end_at is not None
+
+
+def test_completing_task_leaves_other_tasks_timer_running(client, app):
+    a = _make(client, app, "Other task")
+    b = _make(client, app, "Done task")
+    client.post(f"/timers/start/{a}")  # timer runs on A
+    client.post(f"/tasks/{b}/toggle")  # complete B (not the tracked task)
+    with app.app_context():
+        running = TimeEntry.query.filter(TimeEntry.end_at.is_(None)).all()
+        assert len(running) == 1 and running[0].task_id == a
+
+
 def test_new_day_carries_overdue_to_today_and_archives_done(client, app):
     today = date.today()
     yesterday = today - timedelta(days=1)
