@@ -10,6 +10,55 @@
     if (window.TT_CSRF) evt.detail.headers["X-CSRFToken"] = window.TT_CSRF;
   });
 
+  // ---- toasts -----------------------------------------------------------
+  // One shared bottom-right toast. Success messages are brief; errors are red
+  // and linger, and identical errors fired in a burst (a failed action plus a
+  // background refresh erroring at once) collapse into one.
+  var toastTimer = null, lastError = { msg: "", at: 0 };
+  function showToast(msg, opts) {
+    opts = opts || {};
+    var t = document.getElementById("toast");
+    if (!t) return;
+    if (opts.error) {
+      var now = Date.now();
+      if (msg === lastError.msg && now - lastError.at < 3000) return;
+      lastError = { msg: msg, at: now };
+    }
+    t.textContent = msg;
+    t.classList.toggle("error", !!opts.error);
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); },
+      opts.ms || (opts.error ? 5000 : 1500));
+  }
+  window.ttToast = showToast;
+
+  // Turn a failed request into something the user can act on. status 0 means
+  // the request never got a response (server down / connection dropped).
+  function httpErrorMessage(status) {
+    if (!status) return "Can't reach the server — your change wasn't saved.";
+    if (status === 401 || status === 403) return "Session expired — reload the page to sign in again.";
+    if (status === 404) return "That item no longer exists — try reloading.";
+    if (status === 409) return "That conflicted with another change — reload and retry.";
+    if (status === 413) return "That file is too large to upload.";
+    if (status >= 500) return "Server error — your change wasn't saved.";
+    if (status >= 400) return "That request couldn't be completed (" + status + ").";
+    return "Something went wrong (" + status + ").";
+  }
+  // Server answered with an error status (4xx/5xx). htmx swallows these by
+  // default, which is exactly why an action could fail with no visible sign.
+  document.body.addEventListener("htmx:responseError", function (evt) {
+    var xhr = evt.detail && evt.detail.xhr;
+    showToast(httpErrorMessage(xhr ? xhr.status : 0), { error: true });
+  });
+  // Network failure — server unreachable, DNS/connection dropped mid-request.
+  document.body.addEventListener("htmx:sendError", function () {
+    showToast("Can't reach the server — check your connection and try again.", { error: true });
+  });
+  document.body.addEventListener("htmx:timeout", function () {
+    showToast("The server took too long to respond — try again.", { error: true });
+  });
+
   // ---- helpers ----------------------------------------------------------
   function fmt(sec) {
     sec = Math.max(0, Math.floor(sec));
@@ -669,8 +718,7 @@
     fired.push(key); remSaveFired(fired);
     notify("🔔 " + r.title);
     if (soundEnabled()) playAlarm("work");
-    var t = document.getElementById("toast");
-    if (t) { t.textContent = "🔔 " + r.title; t.classList.add("show"); setTimeout(function () { t.classList.remove("show"); }, 4000); }
+    showToast("🔔 " + r.title, { ms: 4000 });
   }
   function syncReminders() {
     if (!ROUTES.reminders) return;
@@ -908,8 +956,7 @@
   document.body.addEventListener("htmx:afterRequest", function (evt) {
     var c = evt.detail && evt.detail.requestConfig;
     if (c && c.verb && c.verb.toLowerCase() !== "get" && evt.detail.successful) {
-      var t = document.getElementById("toast");
-      if (t) { t.textContent = "Saved"; t.classList.add("show"); setTimeout(function () { t.classList.remove("show"); }, 1200); }
+      showToast("Saved");
       // keep the tracking bar / mini-timer accurate after any change
       var path = (c.path || "");
       if (path.indexOf("/timers/") !== -1 || path.indexOf("/pomodoro/") !== -1) { syncTimer(); }

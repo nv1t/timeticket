@@ -349,6 +349,7 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
   transition: all .25s; pointer-events: none; z-index: 50;
 }
 .toast.show { opacity: 1; transform: translateY(0); }
+.toast.error { background: #dc2626; color: #fff; }
 .htmx-request.htmx-indicator, .htmx-request .htmx-indicator { opacity: .5; }
 
 /* modal / start picker */
