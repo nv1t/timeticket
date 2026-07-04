@@ -50,7 +50,15 @@
 {% if done_tasks %}
 <section class="planner-section">
   <details class="done-details" {{ 'open' if done_tasks | length <= 8 }}>
-    <summary><h2 class="done-head"><span class="sect-emoji">✅</span>Done <span class="count">{{ done_tasks | length }}</span></h2></summary>
+    <summary>
+      <h2 class="done-head"><span class="sect-emoji">✅</span>Done <span class="count">{{ done_tasks | length }}</span></h2>
+      <button class="btn-ghost archive-done-btn" onclick="event.stopPropagation()"
+              title="Archive all completed tasks"
+              hx-post="{{ url_for('tasks.archive_done') }}" hx-swap="none"
+              hx-confirm="Archive all {{ done_tasks | length }} completed task(s)?">
+        🗄 Archive all
+      </button>
+    </summary>
     <ul class="task-list done-list">
       {% for task in done_tasks %}
         {% include "partials/task_item.html" %}

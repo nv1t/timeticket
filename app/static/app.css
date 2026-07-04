@@ -124,7 +124,8 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 #today-list, #backlog-list { min-height: 1.6rem; }
 
 /* done section */
-.done-details > summary { list-style: none; cursor: pointer; }
+.done-details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .5rem; }
+.archive-done-btn { margin-left: auto; white-space: nowrap; }
 .done-details > summary::-webkit-details-marker { display: none; }
 .done-details > summary h2 { display: inline-flex; }
 .done-head::before { content: "▸ "; color: var(--muted); }
@@ -536,7 +537,6 @@ kbd {
 /* today-at-a-glance summary */
 .summary-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .7rem; flex-wrap: wrap; }
 .summary-head h3 { margin: 0; }
-.newday-btn { white-space: nowrap; }
 .summary-card .summary-stats { display: flex; justify-content: space-between; gap: .5rem; text-align: center; }
 .summary-stat { display: flex; flex-direction: column; gap: .1rem; flex: 1; }
 .summary-val { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }

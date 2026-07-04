@@ -568,27 +568,11 @@ def schedule(task_id: int):
     return render_planner()
 
 
-@bp.post("/new-day")
-def new_day():
-    """Start a fresh day: carry over any unfinished tasks left from previous
-    days into Today, and archive everything that's done.
-
-    Run whenever you sit down — it doesn't matter that you forgot to "close"
-    yesterday, since it keys off dates rather than a nightly action.
-    """
-    today = date.today()
-
-    carried = (
-        Task.query.filter_by(archived=False, done=False)
-        .filter(Task.scheduled_date.isnot(None), Task.scheduled_date < today)
-        .all()
-    )
-    for task in carried:
-        task.scheduled_date = today
-
+@bp.post("/archive-done")
+def archive_done():
+    """Archive every completed task at once, clearing out the Done section."""
     for task in Task.query.filter_by(archived=False, done=True).all():
         task.archived = True
-
     db.session.commit()
     # Refresh the planner and the today-summary (both listen for tasks-changed).
     return _tasks_changed()

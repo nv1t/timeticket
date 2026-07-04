@@ -52,7 +52,7 @@ def test_completing_task_leaves_other_tasks_timer_running(client, app):
         assert len(running) == 1 and running[0].task_id == a
 
 
-def test_new_day_carries_overdue_to_today_and_archives_done(client, app):
+def test_archive_done_archives_only_completed(client, app):
     today = date.today()
     yesterday = today - timedelta(days=1)
     with app.app_context():
@@ -63,14 +63,14 @@ def test_new_day_carries_overdue_to_today_and_archives_done(client, app):
         db.session.commit()
         oid, did, bid = overdue.id, done.id, backlog.id
 
-    r = client.post("/tasks/new-day")
+    r = client.post("/tasks/archive-done")
     assert r.status_code == 200
     with app.app_context():
-        assert db.session.get(Task, oid).scheduled_date == today   # pulled into today
         assert db.session.get(Task, did).archived is True          # done -> archived
-        assert db.session.get(Task, bid).scheduled_date is None     # backlog untouched
+        assert db.session.get(Task, oid).archived is False          # unfinished untouched
+        assert db.session.get(Task, oid).scheduled_date == yesterday  # not carried over
+        assert db.session.get(Task, bid).archived is False          # backlog untouched
         ctx = planner_context()
-        assert "Carried over" in [t.title for t in ctx["today_tasks"]]
         assert ctx["done_tasks"] == []
 
 
