@@ -8,7 +8,7 @@
   </div>
 
   <div class="pomo-body">
-  <div class="pomo-clock" id="pomo-clock">{{ '%02d:00' | format((session.planned_seconds // 60) if session else 25) }}</div>
+  <div class="pomo-clock" id="pomo-clock">{{ '%02d:00' | format((session.planned_seconds // 60) if session else (idle_minutes | default(25))) }}</div>
   <div class="pomo-kind" id="pomo-kind">{{ (session.kind | replace('_',' ') | title) if session else 'Ready' }}</div>
 
   {% if session %}

@@ -30,6 +30,11 @@ def _planned_seconds(kind: str) -> int:
     return minutes * 60
 
 
+def _idle_minutes() -> int:
+    """Work minutes to preview on the idle panel (reflects the setting)."""
+    return int(get_setting("pomodoro_work_minutes") or 25)
+
+
 # --- shared helpers so the timer can drive Pomodoro (does not commit) --------
 
 def ensure_work_session(task_id: int) -> PomodoroSession:
@@ -71,6 +76,7 @@ def panel():
         "partials/pomodoro_panel.html",
         session=_active_session(),
         completed_today=_completed_today(),
+        idle_minutes=_idle_minutes(),
         tasks=Task.query.filter_by(archived=False, done=False).order_by(Task.id.desc()).all(),
     )
 
@@ -150,6 +156,7 @@ def _render_after_change():
         "partials/pomodoro_panel.html",
         session=_active_session(),
         completed_today=_completed_today(),
+        idle_minutes=_idle_minutes(),
         tasks=Task.query.filter_by(archived=False, done=False).order_by(Task.id.desc()).all(),
     )
     # Stopping/completing a session closes the linked task's time entry, so
