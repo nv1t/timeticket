@@ -387,8 +387,44 @@
     el.textContent = fmt(secs);
   }
 
+  // ---- wake / reconnect recovery ---------------------------------------
+  // A laptop returning from sleep (or a network that dropped and came back)
+  // leaves our periodic polls having failed silently, so the header clocks
+  // stick at their last value and htmx-driven bits look dead until a manual
+  // reload. Re-pull all live state the moment the page becomes visible again,
+  // the network returns, or we notice a gap in the 1s tick (the tell-tale sign
+  // the machine was asleep). Every sync here already swallows failures, so a
+  // still-unreachable server just no-ops and the next trigger retries.
+  var lastResync = 0;
+  function resyncAll() {
+    var now = Date.now();
+    if (now - lastResync < 1500) return;   // collapse bursts (focus+visibility+online often fire together)
+    lastResync = now;
+    syncTimer();
+    if (document.getElementById("pomodoro-card")) syncPomo();
+    syncReminders();
+    // The office widget ticks client-side, but re-pull server state too (a
+    // clock-in/out may have happened elsewhere). htmx re-renders it on this.
+    document.body.dispatchEvent(new CustomEvent("office-refresh", { bubbles: true }));
+    paintOffice();
+  }
+  window.addEventListener("online", resyncAll);
+  window.addEventListener("pageshow", resyncAll);
+  window.addEventListener("focus", resyncAll);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") resyncAll();
+  });
+
   // ---- 1s tick ----------------------------------------------------------
-  setInterval(function () { paintTimer(); paintPomo(); paintOffice(); }, 1000);
+  var lastTick = Date.now();
+  setInterval(function () {
+    var now = Date.now();
+    // A jump well past the 1s cadence means the timers were frozen (sleep or a
+    // long stall); recover the same way we do on visibility/network events.
+    if (now - lastTick > 5000) resyncAll();
+    lastTick = now;
+    paintTimer(); paintPomo(); paintOffice();
+  }, 1000);
   // Resync with server periodically (cheap, single-user self-host).
   setInterval(function () { if (timerState.running) syncTimer(); }, 30000);
   // Pomodoro watchdog: re-check the server even when no swap happened, so a
