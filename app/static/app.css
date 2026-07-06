@@ -336,6 +336,9 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 .ea-val { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ea-val.over { color: var(--danger); font-weight: 600; }
 .empty-hint { padding: .6rem 0; }
+.empty-report { border-left: 3px solid var(--primary); }
+.empty-report p { margin: .2rem 0; }
+.empty-report a { color: var(--primary); }
 
 .muted { color: var(--muted); }
 .flash { padding: .5rem .8rem; border-radius: 6px; margin-bottom: .6rem; background: var(--surface); border: 1px solid var(--border); }

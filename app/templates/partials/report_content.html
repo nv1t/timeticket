@@ -63,6 +63,20 @@
   {% endif %}
 </form>
 
+{% if total == 0 and office_total == 0 %}
+<div class="card empty-report">
+  <p>Nothing tracked for this {{ period if period != 'custom' else 'range' }}
+     <span class="muted">({{ start.strftime('%b %-d') }} – {{ end.strftime('%b %-d, %Y') }})</span>.</p>
+  {% if period != 'custom' %}
+  <p class="muted">
+    Jump to the <a href="{{ url_for('reports.index', period=period, offset=offset - 1, project_id=project_id or None, tag_id=tag_id or None) }}">previous {{ period }}</a>{% if period != 'month' %},
+    or widen to <a href="{{ url_for('reports.index', period='month', project_id=project_id or None, tag_id=tag_id or None) }}">this month</a>{% endif %}.
+    {% if filtered %}The current project/tag filter may also be hiding activity.{% endif %}
+  </p>
+  {% endif %}
+</div>
+{% endif %}
+
 <div class="kpis">
   <div class="kpi">
     <span class="kpi-icon" style="background:var(--primary-weak)">⏱</span>
