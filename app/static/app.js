@@ -708,6 +708,78 @@
     });
   }
 
+  // ---- quick-add @project / #tag completion ----------------------------
+  // Completes the sigil token under the cursor in the single-line quick-add
+  // input (@ -> projects, # -> tags), reusing the shared .ac-menu.
+  function initSmartAutocomplete(scope) {
+    (scope || document).querySelectorAll("input[data-smart-input], input[data-qa-preview]").forEach(function (input) {
+      if (input._smartac) return;
+      input._smartac = true;
+      var active = -1, matches = [], sigil = "";
+
+      // The whitespace-delimited token ending at the cursor.
+      function token() {
+        var v = input.value, pos = input.selectionStart, start = pos;
+        while (start > 0 && !/\s/.test(v[start - 1])) start--;
+        return { start: start, pos: pos, raw: v.slice(start, pos) };
+      }
+      function render() {
+        var t = token();
+        sigil = t.raw.charAt(0);
+        if (sigil !== "@" && sigil !== "#") { hideMenu(); return; }
+        var q = t.raw.slice(1).replace(/^"/, "").toLowerCase();
+        var source = sigil === "@" ? (window.TT_PROJECTS || []) : (window.TT_TAGS || []);
+        var chosen = sigil === "#"
+          ? ttParseQuickAdd(input.value).tags.map(function (s) { return s.toLowerCase(); })
+          : [];
+        matches = source.filter(function (name) {
+          var low = name.toLowerCase();
+          return low.indexOf(q) !== -1 && (sigil !== "#" || low === q || chosen.indexOf(low) === -1);
+        }).slice(0, 6);
+        if (!matches.length) { hideMenu(); return; }
+        active = 0;
+        acChoose = choose;
+        var m = menu();
+        m.innerHTML = matches.map(function (name, i) {
+          return '<div class="ac-item' + (i === active ? " active" : "") + '" data-i="' + i + '">' + esc(name) + "</div>";
+        }).join("");
+        var r = input.getBoundingClientRect();
+        m.style.left = (r.left + window.scrollX) + "px";
+        m.style.top = (r.bottom + window.scrollY + 2) + "px";
+        m.style.width = r.width + "px";
+        m.classList.remove("hidden");
+      }
+      function paint() {
+        Array.prototype.forEach.call(menu().children, function (el, i) {
+          el.classList.toggle("active", i === active);
+        });
+      }
+      function choose(i) {
+        if (i < 0 || i >= matches.length) return;
+        var t = token(), name = matches[i];
+        var ins = sigil + (/\s/.test(name) ? '"' + name + '"' : name) + " ";
+        var head = input.value.slice(0, t.start), tail = input.value.slice(t.pos);
+        input.value = head + ins + tail;
+        var caret = head.length + ins.length;
+        input.focus();
+        input.setSelectionRange(caret, caret);
+        hideMenu();
+        input.dispatchEvent(new Event("input", { bubbles: true }));  // refill the fields
+      }
+
+      input.addEventListener("input", render);
+      input.addEventListener("focus", render);
+      input.addEventListener("blur", function () { setTimeout(hideMenu, 150); });
+      input.addEventListener("keydown", function (e) {
+        if (menu().classList.contains("hidden")) return;
+        if (e.key === "ArrowDown") { active = Math.min(active + 1, matches.length - 1); paint(); e.preventDefault(); }
+        else if (e.key === "ArrowUp") { active = Math.max(active - 1, 0); paint(); e.preventDefault(); }
+        else if (e.key === "Enter" || e.key === "Tab") { if (active >= 0) { choose(active); e.preventDefault(); } }
+        else if (e.key === "Escape") { hideMenu(); e.stopPropagation(); }
+      });
+    });
+  }
+
   // ---- task reminders (browser notifications while a tab is open) ------
   var remTimers = {};
   function remFired() { try { return JSON.parse(localStorage.getItem("tt-fired-rem") || "[]"); } catch (e) { return []; } }
@@ -927,7 +999,7 @@
   // ---- wire up ----------------------------------------------------------
   function boot() {
     pomo._fired = false;
-    syncTimer(); syncPomo(); paintOffice(); initSortable(); initTagAutocomplete(); applyPomoCollapse();
+    syncTimer(); syncPomo(); paintOffice(); initSortable(); initTagAutocomplete(); initSmartAutocomplete(); applyPomoCollapse();
     syncReminders();
     if ("Notification" in window && Notification.permission === "default") {
       Notification.requestPermission();
@@ -950,6 +1022,7 @@
     if (evt.target && evt.target.id === "planner") { kbIndex = -1; applySelection(); refreshBulkBar(); }
     initSortable();
     initTagAutocomplete(evt.target || document);
+    initSmartAutocomplete(evt.target || document);
   });
 
   // Toast + timer resync on successful mutating requests.

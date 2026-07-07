@@ -117,6 +117,6 @@
   <datalist id="dl-projects">
     {% for name in ac_projects %}<option value="{{ name }}"></option>{% endfor %}
   </datalist>
-  <script>window.TT_TAGS = {{ ac_tags | tojson }};</script>
+  <script>window.TT_TAGS = {{ ac_tags | tojson }}; window.TT_PROJECTS = {{ ac_projects | tojson }};</script>
 </body>
 </html>
