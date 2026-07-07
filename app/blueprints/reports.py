@@ -137,10 +137,10 @@ def _gather(
                 "label": cursor.strftime("%a") if period != "month" else str(cursor.day),
                 "secs": by_day_secs.get(cursor, 0),
                 "is_today": cursor == today,
+                "is_weekend": cursor.weekday() >= 5,
             }
         )
         cursor += timedelta(days=1)
-    max_day = max((d["secs"] for d in day_series), default=0) or 1
 
     # Project rows + a conic-gradient string for the donut.
     project_rows = []
@@ -241,6 +241,17 @@ def _gather(
     for d in day_series:
         d["office_secs"] = office_secs_by_day.get(d["date"], 0)
     utilization = (total / office_total * 100) if office_total else 0
+    # Scale the daily chart to whichever series is taller each day (office
+    # presence usually dwarfs tracked task time), so both bars fit the track.
+    max_day = max((max(d["secs"], d["office_secs"]) for d in day_series), default=0) or 1
+    # Average office presence over active *weekdays*. Saturday/Sunday are
+    # ignored as divisor days by default, but any office time tracked on a
+    # weekend still counts toward ``office_total`` and so gets spread across the
+    # weekdays you were in (mirrors ``daily_avg``, minus the weekend days).
+    office_active_days = sum(
+        1 for d, v in office_secs_by_day.items() if v > 0 and d.weekday() < 5
+    )
+    office_daily_avg = (office_total // office_active_days) if office_active_days else 0
 
     # Editable list of clock-in/out spans (most recent first).
     office_log = [
@@ -302,6 +313,8 @@ def _gather(
         "active_days": active_days,
         "daily_avg": daily_avg,
         "office_total": office_total,
+        "office_daily_avg": office_daily_avg,
+        "office_active_days": office_active_days,
         "utilization": utilization,
         "office_log": office_log,
         "worklog": worklog,

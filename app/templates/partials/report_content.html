@@ -79,6 +79,14 @@
 
 <div class="kpis">
   <div class="kpi">
+    <span class="kpi-icon" style="background:#e0e7ff">🏢</span>
+    <div><div class="kpi-value">{{ office_total | fmt_duration }}</div><div class="kpi-label">Office time</div></div>
+  </div>
+  <div class="kpi">
+    <span class="kpi-icon" style="background:#e0e7ff">🕑</span>
+    <div><div class="kpi-value">{{ office_daily_avg | fmt_duration }}</div><div class="kpi-label">Office daily avg ({{ office_active_days }} weekday{{ 's' if office_active_days != 1 }})</div></div>
+  </div>
+  <div class="kpi">
     <span class="kpi-icon" style="background:var(--primary-weak)">⏱</span>
     <div><div class="kpi-value">{{ total | fmt_duration }}</div><div class="kpi-label">Total tracked</div></div>
   </div>
@@ -95,33 +103,39 @@
     <div><div class="kpi-value">{{ daily_avg | fmt_duration }}</div><div class="kpi-label">Daily average ({{ active_days }}d active)</div></div>
   </div>
   <div class="kpi">
-    <span class="kpi-icon" style="background:#e0e7ff">🏢</span>
-    <div><div class="kpi-value">{{ office_total | fmt_duration }}</div><div class="kpi-label">Office time</div></div>
-  </div>
-  <div class="kpi">
     <span class="kpi-icon" style="background:#cffafe">🎯</span>
     <div><div class="kpi-value">{% if office_total %}{{ utilization | round(0) | int }}%{% else %}—{% endif %}</div><div class="kpi-label">Tracked of office</div></div>
   </div>
 </div>
 
 <div class="card">
-  <h3>Daily activity</h3>
-  {% if total %}
+  <div class="card-head">
+    <h3 style="margin:0">Daily activity</h3>
+    <div class="chart-legend">
+      <span><i class="swatch swatch-office"></i>Office</span>
+      <span><i class="swatch swatch-tracked"></i>Tracked</span>
+      {% if office_daily_avg %}<span><i class="swatch swatch-avg"></i>Office avg</span>{% endif %}
+    </div>
+  </div>
   <div class="col-chart" style="--cols: {{ day_series | length }}">
     {% for d in day_series %}
-    <div class="col-item">
+    <div class="col-item {{ 'weekend' if d.is_weekend }}">
       <div class="col-track">
+        <div class="col-office {{ 'has-data' if d.office_secs }}"
+             style="height: {{ (d.office_secs / max_day * 100) | round(1) }}%"
+             title="{{ d.date.strftime('%a %b %-d') }} · office: {{ d.office_secs | fmt_duration }}"></div>
         <div class="col-bar {{ 'has-data' if d.secs }} {{ 'today' if d.is_today }}"
              style="height: {{ (d.secs / max_day * 100) | round(1) }}%"
-             title="{{ d.date.strftime('%a %b %-d') }}: {{ d.secs | fmt_duration }}"></div>
+             title="{{ d.date.strftime('%a %b %-d') }} · tracked: {{ d.secs | fmt_duration }}"></div>
+        {% if office_daily_avg %}
+        <div class="col-avg" style="bottom: {{ (office_daily_avg / max_day * 100) | round(1) }}%"
+             title="Office daily avg (weekdays): {{ office_daily_avg | fmt_duration }}"></div>
+        {% endif %}
       </div>
       <div class="col-label {{ 'today' if d.is_today }}">{{ d.label }}</div>
     </div>
     {% endfor %}
   </div>
-  {% else %}
-  <p class="muted empty-hint">No time tracked in this range yet.</p>
-  {% endif %}
 </div>
 
 <div class="card">

@@ -270,12 +270,26 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 /* column (daily) chart */
 .col-chart { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: .4rem; align-items: end; padding-top: .4rem; }
 .col-item { display: flex; flex-direction: column; align-items: center; gap: .4rem; min-width: 0; }
-.col-track { height: 150px; width: 100%; max-width: 46px; display: flex; align-items: flex-end; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-.col-bar { width: 100%; min-height: 0; background: var(--primary); border-radius: 5px 5px 0 0; transition: height .3s ease; }
+.col-track { position: relative; height: 150px; width: 100%; max-width: 46px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+/* Office presence sits behind, full width and faint; tracked time sits in
+   front as a narrower solid bar (mirrors the "Tracked of office" KPI). */
+.col-office { position: absolute; bottom: 0; left: 0; width: 100%; min-height: 0; background: color-mix(in srgb, var(--primary) 22%, transparent); transition: height .3s ease; }
+.col-office.has-data { min-height: 3px; }
+.col-bar { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 58%; min-height: 0; background: var(--primary); border-radius: 5px 5px 0 0; transition: height .3s ease; }
 .col-bar.has-data { min-height: 4px; }
 .col-bar.today { background: var(--accent); }
+.col-avg { position: absolute; left: 0; width: 100%; border-top: 2px dashed var(--accent); opacity: .7; pointer-events: none; }
+.col-item.weekend .col-office, .col-item.weekend .col-bar { opacity: .45; }
+.col-item.weekend .col-label { opacity: .6; }
 .col-label { font-size: .72rem; color: var(--muted); white-space: nowrap; }
 .col-label.today { color: var(--accent); font-weight: 600; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .6rem; flex-wrap: wrap; }
+.chart-legend { display: flex; gap: .8rem; font-size: .74rem; color: var(--muted); }
+.chart-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.swatch { width: .8rem; height: .8rem; border-radius: 3px; display: inline-block; }
+.swatch-office { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+.swatch-tracked { background: var(--primary); }
+.swatch-avg { height: 0; width: .9rem; border-top: 2px dashed var(--accent); border-radius: 0; }
 
 /* horizontal bars (projects, estimate vs actual) */
 .bar-row { display: flex; align-items: center; gap: .55rem; margin: .45rem 0; font-size: .85rem; }
