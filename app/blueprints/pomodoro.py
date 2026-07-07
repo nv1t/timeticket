@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from flask import Blueprint, jsonify, make_response, render_template, request
 
 from ..extensions import db
+from ..localtime import to_local, to_utc_naive
 from ..models import PomodoroSession, Task, TimeEntry, get_setting, utcnow
 from .office import ensure_clocked_in
 
@@ -82,7 +83,8 @@ def panel():
 
 
 def _completed_today() -> int:
-    start = datetime.combine(utcnow().date(), datetime.min.time())
+    # "Today" is the viewer's local day; store-side timestamps are UTC.
+    start = to_utc_naive(datetime.combine(to_local(utcnow()).date(), datetime.min.time()))
     return PomodoroSession.query.filter(
         PomodoroSession.kind == "work",
         PomodoroSession.completed.is_(True),

@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from flask import Blueprint, Response, abort, make_response, render_template, request
 
 from ..extensions import db
+from ..localtime import to_local, to_utc_naive
 from ..models import OfficeSession, PomodoroSession, Project, Tag, Task, TimeEntry
 
 bp = Blueprint("reports", __name__, url_prefix="/reports")
@@ -67,8 +68,10 @@ def _gather(
             period = "week"
         start, end = _range_for(period, offset)
     today = date.today()
-    start_dt = datetime.combine(start, datetime.min.time())
-    end_dt = datetime.combine(end, datetime.max.time())
+    # The range is a span of *local* calendar days; convert its edges to naive
+    # UTC so they line up with how start_at/end_at are stored.
+    start_dt = to_utc_naive(datetime.combine(start, datetime.min.time()))
+    end_dt = to_utc_naive(datetime.combine(end, datetime.max.time()))
 
     # Optional project/tag filters narrow the whole report ("how much time on
     # what"). Both join Task, so taskless entries drop out when a filter is on.
@@ -98,7 +101,7 @@ def _gather(
         else:
             name = NO_PROJECT
         by_project[name] += secs
-        by_day_secs[e.start_at.date()] += secs
+        by_day_secs[to_local(e.start_at).date()] += secs
 
         # Time by tag: an entry's seconds count toward each of its task's tags,
         # so multi-tag tasks add to several rows (totals can exceed the grand
@@ -233,7 +236,7 @@ def _gather(
     ).all()
     office_secs_by_day: dict[date, int] = defaultdict(int)
     for s in office_sessions:
-        office_secs_by_day[s.start_at.date()] += s.duration_seconds
+        office_secs_by_day[to_local(s.start_at).date()] += s.duration_seconds
     office_total = sum(office_secs_by_day.values())
     for d in day_series:
         d["office_secs"] = office_secs_by_day.get(d["date"], 0)
@@ -256,7 +259,7 @@ def _gather(
     # entries in chronological order.
     by_day_entries: dict[date, list] = defaultdict(list)
     for e in entries:
-        by_day_entries[e.start_at.date()].append(e)
+        by_day_entries[to_local(e.start_at).date()].append(e)
     worklog = []
     for d in sorted(by_day_entries, reverse=True):
         items = []
@@ -335,7 +338,7 @@ def _parse_dt_local(val: str | None):
     if not val:
         return None
     try:
-        return datetime.fromisoformat(val)
+        return to_utc_naive(datetime.fromisoformat(val))
     except ValueError:
         return None
 

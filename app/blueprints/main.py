@@ -103,7 +103,9 @@ def reminders_json():
     )
     return jsonify(
         [
-            {"id": t.id, "title": t.title, "at": t.reminder_at.isoformat()}
+            # Stored naive-UTC; tag it so the browser reads it as an absolute
+            # instant (JS treats an unqualified ISO string as *local* time).
+            {"id": t.id, "title": t.title, "at": t.reminder_at.isoformat() + "Z"}
             for t in tasks
         ]
     )

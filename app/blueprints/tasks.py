@@ -20,6 +20,7 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 from ..extensions import db
+from ..localtime import to_utc_naive
 from ..models import Attachment, Comment, Project, Tag, Task, TimeEntry, utcnow
 from ..quickparse import parse_quick_add
 
@@ -27,11 +28,11 @@ bp = Blueprint("tasks", __name__, url_prefix="/tasks")
 
 
 def _parse_dt_local(val: str | None):
-    """Parse a datetime-local input (naive)."""
+    """Parse a datetime-local input (local wall-clock) into naive UTC storage."""
     if not val:
         return None
     try:
-        return datetime.fromisoformat(val)
+        return to_utc_naive(datetime.fromisoformat(val))
     except ValueError:
         return None
 

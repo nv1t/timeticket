@@ -10,8 +10,8 @@
 <ul class="comment-list">
   {% for c in comments %}
   <li class="comment-item">
-    <span class="comment-date" title="{{ c.created_at.isoformat() }} UTC">
-      {{ c.created_at.strftime('%Y-%m-%d %H:%M') }}
+    <span class="comment-date" title="{{ c.created_at | localtime('%Y-%m-%d %H:%M:%S') }}">
+      {{ c.created_at | localtime('%Y-%m-%d %H:%M') }}
     </span>
     <span class="comment-body markdown">{{ c.body | md }}</span>
     <button class="icon-btn" type="button" title="Delete comment"

@@ -160,6 +160,14 @@ def _register_jinja_helpers(app: Flask) -> None:
     from .mdrender import render_markdown
     app.add_template_filter(render_markdown, "md")
 
+    from .localtime import to_local
+
+    @app.template_filter("localtime")
+    def localtime(dt, fmt: str = "%Y-%m-%d %H:%M") -> str:
+        """Render a stored (naive-UTC) datetime in the viewer's local time."""
+        local = to_local(dt)
+        return local.strftime(fmt) if local else ""
+
     @app.template_filter("fmt_duration")
     def fmt_duration(seconds: int | None) -> str:
         seconds = int(seconds or 0)

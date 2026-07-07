@@ -138,7 +138,7 @@
       {% for e in day.entries %}
       <details class="tl-entry-wrap">
         <summary class="tl-entry">
-          <span class="tl-time">{{ e.start.strftime('%H:%M') }}–{{ e.end.strftime('%H:%M') if e.end else 'now' }}</span>
+          <span class="tl-time">{{ e.start | localtime('%H:%M') }}–{{ e.end | localtime('%H:%M') if e.end else 'now' }}</span>
           <span class="tl-dot" style="background: {{ e.color }}"></span>
           <span class="tl-body">
             <span class="tl-title">{{ e.title }}</span>
@@ -155,8 +155,8 @@
           <input type="hidden" name="to" value="{{ end.isoformat() if period == 'custom' else '' }}">
           {% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}
           {% if tag_id %}<input type="hidden" name="tag_id" value="{{ tag_id }}">{% endif %}
-          <label>Start<input type="datetime-local" name="start_at" value="{{ e.start.strftime('%Y-%m-%dT%H:%M') }}" required></label>
-          <label>End<input type="datetime-local" name="end_at" value="{{ e.end.strftime('%Y-%m-%dT%H:%M') if e.end else '' }}"></label>
+          <label>Start<input type="datetime-local" name="start_at" value="{{ e.start | localtime('%Y-%m-%dT%H:%M') }}" required></label>
+          <label>End<input type="datetime-local" name="end_at" value="{{ e.end | localtime('%Y-%m-%dT%H:%M') if e.end else '' }}"></label>
           <label class="tl-edit-note">Note<input type="text" name="note" value="{{ e.note }}" placeholder="optional note"></label>
           <div class="tl-edit-actions">
             <button class="primary" type="submit">Save</button>
@@ -205,7 +205,7 @@
     {% for s in office_log %}
     <details class="tl-entry-wrap">
       <summary class="tl-entry">
-        <span class="tl-time">{{ s.start.strftime('%a %-d, %H:%M') }}–{{ s.end.strftime('%H:%M') if s.end else 'now' }}</span>
+        <span class="tl-time">{{ s.start | localtime('%a %-d, %H:%M') }}–{{ s.end | localtime('%H:%M') if s.end else 'now' }}</span>
         <span class="tl-dot" style="background: {{ '#22c55e' if s.running else '#6366f1' }}"></span>
         <span class="tl-body">
           <span class="tl-title">{{ 'Clocked in' if s.running else 'Office session' }}</span>
@@ -221,8 +221,8 @@
         <input type="hidden" name="to" value="{{ end.isoformat() if period == 'custom' else '' }}">
         {% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}
         {% if tag_id %}<input type="hidden" name="tag_id" value="{{ tag_id }}">{% endif %}
-        <label>Clock in<input type="datetime-local" name="start_at" value="{{ s.start.strftime('%Y-%m-%dT%H:%M') }}" required></label>
-        <label>Clock out<input type="datetime-local" name="end_at" value="{{ s.end.strftime('%Y-%m-%dT%H:%M') if s.end else '' }}"></label>
+        <label>Clock in<input type="datetime-local" name="start_at" value="{{ s.start | localtime('%Y-%m-%dT%H:%M') }}" required></label>
+        <label>Clock out<input type="datetime-local" name="end_at" value="{{ s.end | localtime('%Y-%m-%dT%H:%M') if s.end else '' }}"></label>
         <label class="tl-edit-note">Note<input type="text" name="note" value="{{ s.note }}" placeholder="optional note"></label>
         <div class="tl-edit-actions">
           <button class="primary" type="submit">Save</button>

@@ -1,4 +1,10 @@
+import os
 import tempfile
+
+# Pin the display timezone so time conversions are deterministic and independent
+# of the machine running the suite (otherwise stored-UTC vs local-echo asserts
+# would depend on the host's zone).
+os.environ["TIMEZONE"] = "UTC"
 
 import pytest
 

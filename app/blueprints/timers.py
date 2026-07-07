@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from flask import Blueprint, abort, jsonify, make_response, render_template, request
 
 from ..extensions import db
+from ..localtime import to_utc_naive
 from ..models import Task, TimeEntry, get_setting, utcnow
 from .office import ensure_clocked_in
 from .pomodoro import ensure_work_session
@@ -31,11 +32,11 @@ def _running_entry() -> TimeEntry | None:
 
 
 def _parse_dt_local(val: str | None):
-    """Parse a datetime-local input (naive, treated as UTC for storage)."""
+    """Parse a datetime-local input (local wall-clock) into naive UTC storage."""
     if not val:
         return None
     try:
-        return datetime.fromisoformat(val)
+        return to_utc_naive(datetime.fromisoformat(val))
     except ValueError:
         return None
 

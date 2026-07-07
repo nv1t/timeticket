@@ -16,7 +16,7 @@
               title="Click to open · double-click to rename">{{ task.title }}</span>
         {% if task.notes or task.definition_of_done %}<span class="has-notes" title="Has details">📝</span>{% endif %}
         {% if task.recurrence %}<span class="has-notes" title="Repeats {{ task.recurrence }}">🔁</span>{% endif %}
-        {% if task.reminder_at %}<span class="has-notes" title="Reminder {{ task.reminder_at.strftime('%b %-d %H:%M') }}">🔔</span>{% endif %}
+        {% if task.reminder_at %}<span class="has-notes" title="Reminder {{ task.reminder_at | localtime('%b %-d %H:%M') }}">🔔</span>{% endif %}
         {% if task.priority %}<span class="badge prio">P{{ task.priority }}</span>{% endif %}
         {% if task.project %}<span class="badge proj badge-link"
               title="Filter by {{ task.project.name }}"

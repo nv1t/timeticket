@@ -12,6 +12,7 @@ from datetime import UTC, date, datetime
 from flask import Blueprint, jsonify, make_response, render_template
 
 from ..extensions import db
+from ..localtime import to_local, to_utc_naive
 from ..models import OfficeSession, utcnow
 
 bp = Blueprint("office", __name__, url_prefix="/office")
@@ -33,8 +34,10 @@ def ensure_clocked_in() -> OfficeSession:
 
 
 def _sessions_on(day: date) -> list[OfficeSession]:
-    start = datetime.combine(day, datetime.min.time())
-    end = datetime.combine(day, datetime.max.time())
+    # ``day`` is a local calendar day; translate its edges to naive UTC to
+    # match how start_at is stored.
+    start = to_utc_naive(datetime.combine(day, datetime.min.time()))
+    end = to_utc_naive(datetime.combine(day, datetime.max.time()))
     return OfficeSession.query.filter(
         OfficeSession.start_at >= start, OfficeSession.start_at <= end
     ).all()
@@ -52,7 +55,9 @@ def clock_context() -> dict:
     always shows today's *running total* across every clock-in/out cycle."""
     clock = open_session()
     closed_secs = sum(
-        s.duration_seconds for s in _sessions_on(date.today()) if s.end_at is not None
+        s.duration_seconds
+        for s in _sessions_on(to_local(utcnow()).date())
+        if s.end_at is not None
     )
     return {
         "clock": clock,
