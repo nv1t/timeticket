@@ -10,6 +10,10 @@ services:
       # Generate one with: python -c "import secrets;print(secrets.token_hex(32))"
       SECRET_KEY: "${SECRET_KEY:-please-change-me}"
       DATA_DIR: /data
+      # Display timezone. The container is UTC unless told otherwise, which
+      # makes every wall-clock time render in UTC. Set this to your zone (the
+      # app also honours TIMEZONE) so times show in local time.
+      TZ: "${TZ:-Europe/Berlin}"
       # Uncomment to require login on an exposed instance:
       # AUTH_USERNAME: "admin"
       # AUTH_PASSWORD: "change-me"
