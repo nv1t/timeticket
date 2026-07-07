@@ -30,6 +30,16 @@
           <button type="button" class="link" onclick="window.ttTestSound && window.ttTestSound()">🔊 Test</button>
         </div>
 
+        <h3 class="settings-subhead">Goals</h3>
+        <label>Daily work target (minutes, 0 to hide)
+          <input type="number" name="daily_work_target_minutes" min="0" value="{{ values.daily_work_target_minutes }}"></label>
+
+        <h3 class="settings-subhead">Reports</h3>
+        <label class="checkbox">
+          <input type="checkbox" name="rolling_periods" {{ 'checked' if values.rolling_periods == '1' }}>
+          Rolling date ranges (Week / 2 Weeks end today instead of aligning to the calendar)
+        </label>
+
         <h3 class="settings-subhead">Appearance</h3>
         <label class="checkbox">
           <input type="checkbox" name="density" {{ 'checked' if values.density == 'compact' }}>

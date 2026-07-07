@@ -266,6 +266,16 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 .kpi-icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 1.15rem; flex-shrink: 0; }
 .kpi-value { font-size: 1.35rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .kpi-label { font-size: .76rem; color: var(--muted); }
+/* Office metrics are what matters: give the two primary cards more presence
+   and let the rest sit in a quiet secondary strip. */
+.kpis-primary { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: .8rem; }
+.kpis-primary .kpi { padding: 1.15rem 1.25rem; }
+.kpis-primary .kpi-icon { width: 46px; height: 46px; font-size: 1.3rem; }
+.kpis-primary .kpi-value { font-size: 1.7rem; }
+.kpis-secondary { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-bottom: 1.1rem; padding: 0 .2rem; }
+.kpi-mini { display: flex; align-items: baseline; gap: .4rem; font-size: .82rem; color: var(--muted); }
+.kpi-mini-value { font-weight: 600; color: var(--text, inherit); font-variant-numeric: tabular-nums; }
+.kpi-mini-label { color: var(--muted); }
 
 /* column (daily) chart */
 .col-chart { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: .4rem; align-items: end; padding-top: .4rem; }
@@ -279,6 +289,7 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 .col-bar.has-data { min-height: 4px; }
 .col-bar.today { background: var(--accent); }
 .col-avg { position: absolute; left: 0; width: 100%; border-top: 2px dashed var(--accent); opacity: .7; pointer-events: none; }
+.col-target { position: absolute; left: 0; width: 100%; border-top: 2px solid var(--success, #22c55e); opacity: .85; pointer-events: none; }
 .col-item.weekend .col-office, .col-item.weekend .col-bar { opacity: .45; }
 .col-item.weekend .col-label { opacity: .6; }
 .col-label { font-size: .72rem; color: var(--muted); white-space: nowrap; }
@@ -290,6 +301,7 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 .swatch-office { background: color-mix(in srgb, var(--primary) 22%, transparent); }
 .swatch-tracked { background: var(--primary); }
 .swatch-avg { height: 0; width: .9rem; border-top: 2px dashed var(--accent); border-radius: 0; }
+.swatch-target { height: 0; width: .9rem; border-top: 2px solid var(--success, #22c55e); border-radius: 0; }
 
 /* horizontal bars (projects, estimate vs actual) */
 .bar-row { display: flex; align-items: center; gap: .55rem; margin: .45rem 0; font-size: .85rem; }
@@ -318,7 +330,10 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
   position: sticky; top: 0; background: var(--surface); z-index: 1;
 }
 .tl-entry { display: flex; align-items: center; gap: .6rem; padding: .4rem .2rem; border-bottom: 1px solid var(--border); }
-.tl-time { width: 104px; flex-shrink: 0; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl-time { width: 104px; flex-shrink: 0; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Office sessions prefix the time with a weekday+date, so they need more room
+   than the worklog's bare HH:MM (otherwise the text spills over the dot). */
+.tl-time-date { width: 162px; }
 .tl-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 .tl-body { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-proj { font-size: .82rem; }

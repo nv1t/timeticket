@@ -20,7 +20,7 @@
   </div>
   <div class="head-actions">
     <div class="period-tabs">
-      {% for key, lbl in [('day','Day'),('week','Week'),('month','Month')] %}
+      {% for key, lbl in [('day','Day'),('week','Week'),('2week','2 Weeks'),('month','Month')] %}
         <a href="{{ url_for('reports.index', period=key, project_id=project_id or None, tag_id=tag_id or None) }}"
            class="tab {{ 'active' if period == key }}">{{ lbl }}</a>
       {% endfor %}
@@ -65,11 +65,11 @@
 
 {% if total == 0 and office_total == 0 %}
 <div class="card empty-report">
-  <p>Nothing tracked for this {{ period if period != 'custom' else 'range' }}
+  <p>Nothing tracked for this {{ period_label }}
      <span class="muted">({{ start.strftime('%b %-d') }} – {{ end.strftime('%b %-d, %Y') }})</span>.</p>
   {% if period != 'custom' %}
   <p class="muted">
-    Jump to the <a href="{{ url_for('reports.index', period=period, offset=offset - 1, project_id=project_id or None, tag_id=tag_id or None) }}">previous {{ period }}</a>{% if period != 'month' %},
+    Jump to the <a href="{{ url_for('reports.index', period=period, offset=offset - 1, project_id=project_id or None, tag_id=tag_id or None) }}">previous {{ period_label }}</a>{% if period != 'month' %},
     or widen to <a href="{{ url_for('reports.index', period='month', project_id=project_id or None, tag_id=tag_id or None) }}">this month</a>{% endif %}.
     {% if filtered %}The current project/tag filter may also be hiding activity.{% endif %}
   </p>
@@ -77,7 +77,7 @@
 </div>
 {% endif %}
 
-<div class="kpis">
+<div class="kpis kpis-primary">
   <div class="kpi">
     <span class="kpi-icon" style="background:#e0e7ff">🏢</span>
     <div><div class="kpi-value">{{ office_total | fmt_duration }}</div><div class="kpi-label">Office time</div></div>
@@ -86,26 +86,14 @@
     <span class="kpi-icon" style="background:#e0e7ff">🕑</span>
     <div><div class="kpi-value">{{ office_daily_avg | fmt_duration }}</div><div class="kpi-label">Office daily avg ({{ office_active_days }} weekday{{ 's' if office_active_days != 1 }})</div></div>
   </div>
-  <div class="kpi">
-    <span class="kpi-icon" style="background:var(--primary-weak)">⏱</span>
-    <div><div class="kpi-value">{{ total | fmt_duration }}</div><div class="kpi-label">Total tracked</div></div>
-  </div>
-  <div class="kpi">
-    <span class="kpi-icon" style="background:#fee2e2">🍅</span>
-    <div><div class="kpi-value">{{ pomodoros }}/{{ pomodoros_started }}</div><div class="kpi-label">Pomodoros done/started</div></div>
-  </div>
-  <div class="kpi">
-    <span class="kpi-icon" style="background:#dcfce7">✓</span>
-    <div><div class="kpi-value">{{ tasks_done }}</div><div class="kpi-label">Tasks completed</div></div>
-  </div>
-  <div class="kpi">
-    <span class="kpi-icon" style="background:#fef3c7">📈</span>
-    <div><div class="kpi-value">{{ daily_avg | fmt_duration }}</div><div class="kpi-label">Daily average ({{ active_days }}d active)</div></div>
-  </div>
-  <div class="kpi">
-    <span class="kpi-icon" style="background:#cffafe">🎯</span>
-    <div><div class="kpi-value">{% if office_total %}{{ utilization | round(0) | int }}%{% else %}—{% endif %}</div><div class="kpi-label">Tracked of office</div></div>
-  </div>
+</div>
+
+<div class="kpis-secondary">
+  <div class="kpi-mini"><span class="kpi-mini-value">{{ total | fmt_duration }}</span><span class="kpi-mini-label">Total tracked</span></div>
+  <div class="kpi-mini"><span class="kpi-mini-value">{{ daily_avg | fmt_duration }}</span><span class="kpi-mini-label">Daily avg ({{ active_days }}d active)</span></div>
+  <div class="kpi-mini"><span class="kpi-mini-value">{% if office_total %}{{ utilization | round(0) | int }}%{% else %}—{% endif %}</span><span class="kpi-mini-label">Tracked of office</span></div>
+  <div class="kpi-mini"><span class="kpi-mini-value">{{ tasks_done }}</span><span class="kpi-mini-label">Tasks completed</span></div>
+  <div class="kpi-mini"><span class="kpi-mini-value">{{ pomodoros }}/{{ pomodoros_started }}</span><span class="kpi-mini-label">Pomodoros done/started</span></div>
 </div>
 
 <div class="card">
@@ -115,6 +103,7 @@
       <span><i class="swatch swatch-office"></i>Office</span>
       <span><i class="swatch swatch-tracked"></i>Tracked</span>
       {% if office_daily_avg %}<span><i class="swatch swatch-avg"></i>Office avg</span>{% endif %}
+      {% if target_secs %}<span><i class="swatch swatch-target"></i>Daily target</span>{% endif %}
     </div>
   </div>
   <div class="col-chart" style="--cols: {{ day_series | length }}">
@@ -130,6 +119,10 @@
         {% if office_daily_avg %}
         <div class="col-avg" style="bottom: {{ (office_daily_avg / max_day * 100) | round(1) }}%"
              title="Office daily avg (weekdays): {{ office_daily_avg | fmt_duration }}"></div>
+        {% endif %}
+        {% if target_secs %}
+        <div class="col-target" style="bottom: {{ (target_secs / max_day * 100) | round(1) }}%"
+             title="Daily work target: {{ target_secs | fmt_duration }}"></div>
         {% endif %}
       </div>
       <div class="col-label {{ 'today' if d.is_today }}">{{ d.label }}</div>
@@ -219,7 +212,7 @@
     {% for s in office_log %}
     <details class="tl-entry-wrap">
       <summary class="tl-entry">
-        <span class="tl-time">{{ s.start | localtime('%a %-d, %H:%M') }}–{{ s.end | localtime('%H:%M') if s.end else 'now' }}</span>
+        <span class="tl-time tl-time-date">{{ s.start | localtime('%a %-d, %H:%M') }}–{{ s.end | localtime('%H:%M') if s.end else 'now' }}</span>
         <span class="tl-dot" style="background: {{ '#22c55e' if s.running else '#6366f1' }}"></span>
         <span class="tl-body">
           <span class="tl-title">{{ 'Clocked in' if s.running else 'Office session' }}</span>

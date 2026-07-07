@@ -139,6 +139,7 @@ def settings_save():
     set_setting("pomodoro_auto_start", "1" if request.form.get("pomodoro_auto_start") else "0")
     set_setting("link_timer_pomodoro", "1" if request.form.get("link_timer_pomodoro") else "0")
     set_setting("pomodoro_sound", "1" if request.form.get("pomodoro_sound") else "0")
+    set_setting("rolling_periods", "1" if request.form.get("rolling_periods") else "0")
     set_setting("density", "compact" if request.form.get("density") else "comfortable")
     db.session.commit()
     return redirect(url_for("main.settings_page"))

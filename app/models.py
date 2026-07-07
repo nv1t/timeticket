@@ -297,6 +297,8 @@ DEFAULT_SETTINGS = {
     "pomodoro_auto_start": "0",
     "link_timer_pomodoro": "1",
     "pomodoro_sound": "1",
+    "daily_work_target_minutes": "480",
+    "rolling_periods": "0",
     "theme": "dark",
     "density": "comfortable",
 }

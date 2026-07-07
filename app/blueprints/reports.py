@@ -10,7 +10,15 @@ from flask import Blueprint, Response, abort, make_response, render_template, re
 
 from ..extensions import db
 from ..localtime import to_local, to_utc_naive
-from ..models import OfficeSession, PomodoroSession, Project, Tag, Task, TimeEntry
+from ..models import (
+    OfficeSession,
+    PomodoroSession,
+    Project,
+    Tag,
+    Task,
+    TimeEntry,
+    get_setting,
+)
 
 bp = Blueprint("reports", __name__, url_prefix="/reports")
 
@@ -26,9 +34,10 @@ def _shift_month(d: date, months: int) -> date:
     return date(d.year + m // 12, m % 12 + 1, 1)
 
 
-def _range_for(period: str, offset: int = 0) -> tuple[date, date]:
+def _range_for(period: str, offset: int = 0, rolling: bool = False) -> tuple[date, date]:
     """Date range for ``period``, shifted by ``offset`` whole periods
-    (0 = current, -1 = previous, +1 = next)."""
+    (0 = current, -1 = previous, +1 = next). When ``rolling`` is set, the week
+    and 2-week periods are windows ending today rather than calendar-aligned."""
     today = date.today()
     if period == "day":
         d = today + timedelta(days=offset)
@@ -36,6 +45,16 @@ def _range_for(period: str, offset: int = 0) -> tuple[date, date]:
     if period == "month":
         start = _shift_month(today, offset)
         return start, _shift_month(start, 1) - timedelta(days=1)
+    if rolling and period in ("week", "2week"):
+        # A window ending today (offset 0), stepping back by whole windows.
+        span = 14 if period == "2week" else 7
+        end = today + timedelta(days=span * offset)
+        return end - timedelta(days=span - 1), end
+    if period == "2week":
+        # Calendar fortnight: last week + this week, shifted by whole fortnights.
+        monday = today - timedelta(days=today.weekday())
+        start = monday - timedelta(weeks=1) + timedelta(weeks=2 * offset)
+        return start, start + timedelta(days=13)
     # default: week (Mon..Sun)
     monday = today - timedelta(days=today.weekday()) + timedelta(weeks=offset)
     return monday, monday + timedelta(days=6)
@@ -58,15 +77,16 @@ def _gather(
     project_id: int | None = None,
     tag_id: int | None = None,
 ) -> dict:
+    rolling = get_setting("rolling_periods") == "1"
     cf, ct = _parse_iso(custom_from), _parse_iso(custom_to)
     if cf and ct:
         period = "custom"
         offset = 0
         start, end = (cf, ct) if cf <= ct else (ct, cf)
     else:
-        if period not in {"day", "week", "month"}:
+        if period not in {"day", "week", "2week", "month"}:
             period = "week"
-        start, end = _range_for(period, offset)
+        start, end = _range_for(period, offset, rolling)
     today = date.today()
     # The range is a span of *local* calendar days; convert its edges to naive
     # UTC so they line up with how start_at/end_at are stored.
@@ -134,7 +154,9 @@ def _gather(
         day_series.append(
             {
                 "date": cursor,
-                "label": cursor.strftime("%a") if period != "month" else str(cursor.day),
+                "label": (
+                    str(cursor.day) if period in ("month", "2week") else cursor.strftime("%a")
+                ),
                 "secs": by_day_secs.get(cursor, 0),
                 "is_today": cursor == today,
                 "is_weekend": cursor.weekday() >= 5,
@@ -241,9 +263,18 @@ def _gather(
     for d in day_series:
         d["office_secs"] = office_secs_by_day.get(d["date"], 0)
     utilization = (total / office_total * 100) if office_total else 0
+    # Configurable daily work target (0 = hidden). Drawn as a goal line on the
+    # daily chart; folded into the chart scale below so it's always in view.
+    try:
+        target_secs = max(int(get_setting("daily_work_target_minutes") or 0), 0) * 60
+    except ValueError:
+        target_secs = 0
     # Scale the daily chart to whichever series is taller each day (office
-    # presence usually dwarfs tracked task time), so both bars fit the track.
-    max_day = max((max(d["secs"], d["office_secs"]) for d in day_series), default=0) or 1
+    # presence usually dwarfs tracked task time) or the target, so everything fits.
+    max_day = (
+        max([max(d["secs"], d["office_secs"]) for d in day_series] + [target_secs])
+        or 1
+    )
     # Average office presence over active *weekdays*. Saturday/Sunday are
     # ignored as divisor days by default, but any office time tracked on a
     # weekend still counts toward ``office_total`` and so gets spread across the
@@ -295,6 +326,11 @@ def _gather(
 
     return {
         "period": period,
+        "period_label": (
+            ("last 7 days" if period == "week" else "last 14 days")
+            if rolling and period in ("week", "2week")
+            else {"2week": "2 weeks", "custom": "range"}.get(period, period)
+        ),
         "offset": offset,
         "can_next": period != "custom" and offset < 0,
         "start": start,
@@ -315,6 +351,7 @@ def _gather(
         "office_total": office_total,
         "office_daily_avg": office_daily_avg,
         "office_active_days": office_active_days,
+        "target_secs": target_secs,
         "utilization": utilization,
         "office_log": office_log,
         "worklog": worklog,
