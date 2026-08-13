@@ -1,7 +1,7 @@
 """Landing pages, settings, and JSON data portability."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from flask import (
     Blueprint,
@@ -91,24 +91,55 @@ def today_summary():
 
 @bp.get("/reminders.json")
 def reminders_json():
-    """Pending task reminders for the client-side scheduler."""
-    tasks = (
-        Task.query.filter(
-            Task.archived.is_(False),
-            Task.done.is_(False),
-            Task.reminder_at.isnot(None),
+    """Pending task reminders + scheduled auto-starts for the client-side scheduler.
+
+    Two independent triggers feed this feed: a plain ``reminder_at`` bell
+    (notification only) and a scheduled date+time with auto-start enabled
+    (which also starts the tracker). A task can produce an entry for either
+    or both.
+    """
+    from ..localtime import to_utc_naive
+
+    base = Task.query.filter(Task.archived.is_(False), Task.done.is_(False))
+    items = []
+
+    for t in base.filter(Task.reminder_at.isnot(None)):
+        # Stored naive-UTC; tag it so the browser reads it as an absolute
+        # instant (JS treats an unqualified ISO string as *local* time).
+        items.append(
+            {
+                "id": t.id,
+                "title": t.title,
+                "at": t.reminder_at.isoformat() + "Z",
+                "kind": t.kind or "task",
+                "auto_start": False,
+                "estimate_minutes": t.estimate_minutes,
+            }
         )
-        .order_by(Task.reminder_at)
-        .all()
+
+    scheduled = base.filter(
+        Task.auto_start.is_(True),
+        Task.scheduled_date.isnot(None),
+        Task.scheduled_time.isnot(None),
     )
-    return jsonify(
-        [
-            # Stored naive-UTC; tag it so the browser reads it as an absolute
-            # instant (JS treats an unqualified ISO string as *local* time).
-            {"id": t.id, "title": t.title, "at": t.reminder_at.isoformat() + "Z"}
-            for t in tasks
-        ]
-    )
+    for t in scheduled:
+        # scheduled_date/scheduled_time are entered as plain local wall-clock
+        # values (like due_date/scheduled_date); convert the combined instant
+        # to UTC the same way reminder_at is, for a consistent wire format.
+        at = to_utc_naive(datetime.combine(t.scheduled_date, t.scheduled_time))
+        items.append(
+            {
+                "id": t.id,
+                "title": t.title,
+                "at": at.isoformat() + "Z",
+                "kind": t.kind or "task",
+                "auto_start": True,
+                "estimate_minutes": t.estimate_minutes,
+            }
+        )
+
+    items.sort(key=lambda r: r["at"])
+    return jsonify(items)
 
 
 @bp.get("/board")
@@ -194,6 +225,12 @@ def _parse_date(val):
     return date.fromisoformat(val)
 
 
+def _parse_time(val):
+    if not val:
+        return None
+    return time.fromisoformat(val)
+
+
 @bp.post("/import")
 def import_json():
     file = request.files.get("file")
@@ -239,10 +276,13 @@ def import_json():
             estimate_minutes=t.get("estimate_minutes"),
             due_date=_parse_date(t.get("due_date")),
             scheduled_date=_parse_date(t.get("scheduled_date")),
+            scheduled_time=_parse_time(t.get("scheduled_time")),
             sort_order=t.get("sort_order", 0),
             archived=t.get("archived", False),
             recurrence=t.get("recurrence", ""),
             reminder_at=_parse_dt(t.get("reminder_at")),
+            kind=t.get("kind", "task"),
+            auto_start=t.get("auto_start", False),
             project_id=t.get("project_id"),
             created_at=_parse_dt(t.get("created_at")),
             completed_at=_parse_dt(t.get("completed_at")),

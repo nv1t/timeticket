@@ -7,6 +7,23 @@
           hx-target="#modal" hx-swap="innerHTML">＋ Add a task</button>
 </div>
 {% else %}
+<div class="planner-toolbar">
+  <span class="muted">Sort by</span>
+  <div class="period-tabs">
+    {% for key, lbl in [('date','Date'),('priority','Priority'),('time','Time')] %}
+      <button type="button" class="tab {{ 'active' if task_sort == key }}"
+              hx-post="{{ url_for('tasks.set_sort') }}" hx-vals='{"sort":"{{ key }}"}'
+              hx-target="#planner" hx-swap="innerHTML">{{ lbl }}</button>
+    {% endfor %}
+  </div>
+  <div class="period-tabs">
+    {% for key, lbl in [('asc','Asc'),('desc','Desc')] %}
+      <button type="button" class="tab {{ 'active' if task_sort_dir == key }}"
+              hx-post="{{ url_for('tasks.set_sort') }}" hx-vals='{"dir":"{{ key }}"}'
+              hx-target="#planner" hx-swap="innerHTML">{{ lbl }}</button>
+    {% endfor %}
+  </div>
+</div>
 <section class="planner-section">
   <div class="section-head">
     <h2><span class="sect-emoji">☀️</span>Today <span class="count">{{ today_tasks | length }}</span></h2>

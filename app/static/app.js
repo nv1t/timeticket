@@ -498,6 +498,7 @@
         "today_ids[]": listIds(document.getElementById("today-list")),
         "backlog_ids[]": listIds(document.getElementById("backlog-list")),
       },
+      target: "body",
       swap: "none",
     });
   }
@@ -784,14 +785,46 @@
   var remTimers = {};
   function remFired() { try { return JSON.parse(localStorage.getItem("tt-fired-rem") || "[]"); } catch (e) { return []; } }
   function remSaveFired(a) { localStorage.setItem("tt-fired-rem", JSON.stringify(a.slice(-300))); }
+
+  // Meetings carry a fixed duration (their estimate), so an auto-started
+  // meeting also auto-stops — but only if it's still the task running by
+  // then (the user may have switched to something else in the meantime).
+  function autoStopMeeting(taskId, minutes) {
+    if (!minutes) return;
+    setTimeout(function () {
+      api("/timers/status").then(function (d) {
+        if (d.running && d.task_id === taskId && window.htmx) {
+          window.htmx.ajax("POST", "/timers/stop", { target: "body", swap: "none" });
+        }
+      }).catch(function () {});
+    }, minutes * 60000);
+  }
+
+  function autoStartTracker(r) {
+    if (!window.htmx) return;
+    window.htmx.ajax("POST", "/timers/start/" + r.id, { target: "body", swap: "none" });
+    if (r.kind === "meeting") autoStopMeeting(r.id, r.estimate_minutes);
+  }
+
   function fireReminder(r) {
     var key = r.id + "|" + r.at, fired = remFired();
     if (fired.indexOf(key) !== -1) return;
     fired.push(key); remSaveFired(fired);
-    notify("🔔 " + r.title);
+    var label = r.kind === "meeting" ? "📅 " : "🔔 ";
+    if (r.auto_start) {
+      autoStartTracker(r);
+      label = "▶️ Started: ";
+    }
+    notify(label + r.title);
     if (soundEnabled()) playAlarm("work");
-    showToast("🔔 " + r.title, { ms: 4000 });
+    showToast(label + r.title, { ms: 4000 });
   }
+  // Auto-start must only ever fire in real time, counting down while the tab
+  // is open — never as a "catch up" the moment it's noticed (e.g. right after
+  // saving the task, or on page load for a schedule that's already passed).
+  // A few seconds of slack covers setTimeout/poll-interval imprecision only.
+  var AUTO_START_GRACE_MS = 5000;
+
   function syncReminders() {
     if (!ROUTES.reminders) return;
     api(ROUTES.reminders).then(function (list) {
@@ -800,6 +833,14 @@
         var key = r.id + "|" + r.at;
         if (fired.indexOf(key) !== -1) return;
         var delay = new Date(r.at).getTime() - now;
+        if (r.auto_start) {
+          if (delay > 0 && delay <= 86400000 && !remTimers[key]) {  // schedule for the real moment
+            remTimers[key] = setTimeout(function () { fireReminder(r); delete remTimers[key]; }, delay);
+          } else if (delay <= 0 && delay >= -AUTO_START_GRACE_MS) {  // just missed it by a hair -> still fire
+            fireReminder(r);
+          }                                                         // otherwise: skip, don't retroactively start
+          return;
+        }
         if (delay <= 0) { fireReminder(r); }                  // due / overdue -> fire now
         else if (delay <= 86400000 && !remTimers[key]) {      // within 24h -> schedule
           remTimers[key] = setTimeout(function () { fireReminder(r); delete remTimers[key]; }, delay);
@@ -934,7 +975,10 @@
       if (done) return; done = true;
       var v = input.value.trim();
       if (save && v && v !== orig && window.htmx) {
-        window.htmx.ajax("POST", url, { values: { title: v }, swap: "none" });  // planner reloads via tasks-changed
+        // target must be given explicitly: htmx.ajax() with no source element
+        // falls back to <body>, which has no hx-target and would otherwise
+        // throw htmx:targetError before the request is even sent.
+        window.htmx.ajax("POST", url, { values: { title: v }, target: "body", swap: "none" });  // planner reloads via tasks-changed
       } else {
         input.replaceWith(title); title.textContent = orig; title._editing = false;
       }
@@ -996,8 +1040,59 @@
     applyPomoCollapse();
   });
 
+  // ---- task/edit form: picking "Meeting" suggests auto-start -------------
+  // Meetings have a fixed start time, so flipping Kind to "meeting" turns
+  // the auto-start toggle on for you. Switching back doesn't turn it off —
+  // that'd fight a deliberate choice the user just made.
+  document.body.addEventListener("change", function (e) {
+    var sel = e.target.closest('select[name="kind"]');
+    if (!sel || sel.value !== "meeting") return;
+    var form = sel.closest("form");
+    var cb = form && form.querySelector('input[name="auto_start"][type="checkbox"]');
+    if (cb && !cb.checked) cb.checked = true;
+  });
+
+  // Flag when auto-start is on but the scheduled date/time has already
+  // passed — the #2 way this silently "doesn't work" is a stale date left
+  // over from an earlier edit (only the time got updated).
+  function checkAutoStartPast(root) {
+    (root || document).querySelectorAll(".auto-start-row").forEach(function (row) {
+      var form = row.closest("form");
+      var warn = row.querySelector(".auto-start-warn");
+      if (!form || !warn) return;
+      var dateEl = form.querySelector('input[name="scheduled_date"]');
+      var timeEl = form.querySelector('input[name="scheduled_time"]');
+      var cb = form.querySelector('input[name="auto_start"][type="checkbox"]');
+      var isPast = false;
+      if (cb && cb.checked && dateEl && dateEl.value && timeEl && timeEl.value) {
+        var when = new Date(dateEl.value + "T" + timeEl.value);
+        isPast = !isNaN(when.getTime()) && when.getTime() < Date.now();
+      }
+      warn.classList.toggle("hidden", !isPast);
+    });
+  }
+  document.body.addEventListener("input", function (e) {
+    if (e.target.matches && e.target.matches(
+      'input[name="scheduled_date"], input[name="scheduled_time"], input[name="auto_start"]'
+    )) checkAutoStartPast(e.target.closest("form") || document);
+  });
+  document.body.addEventListener("change", function (e) {
+    if (e.target.matches && e.target.matches(
+      'input[name="scheduled_date"], input[name="scheduled_time"], input[name="auto_start"]'
+    )) checkAutoStartPast(e.target.closest("form") || document);
+  });
+
+  // ---- sidebar clock (browser time) --------------------------------------
+  function tickClocks() {
+    var el = document.getElementById("site-clock");
+    if (!el) return;
+    el.textContent = new Date().toLocaleTimeString([], { hour12: false });
+  }
+  setInterval(tickClocks, 1000);
+
   // ---- wire up ----------------------------------------------------------
   function boot() {
+    tickClocks();
     pomo._fired = false;
     syncTimer(); syncPomo(); paintOffice(); initSortable(); initTagAutocomplete(); initSmartAutocomplete(); applyPomoCollapse();
     syncReminders();
@@ -1023,6 +1118,7 @@
     initSortable();
     initTagAutocomplete(evt.target || document);
     initSmartAutocomplete(evt.target || document);
+    checkAutoStartPast(evt.target || document);
   });
 
   // Toast + timer resync on successful mutating requests.

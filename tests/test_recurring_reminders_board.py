@@ -55,6 +55,68 @@ def test_reminders_json_lists_pending(client, app):
     assert client.get("/reminders.json").get_json() == []
 
 
+def test_reminders_json_auto_start_uses_scheduled_time(client, app):
+    """auto_start is driven by scheduled_date + scheduled_time, not reminder_at."""
+    client.post("/tasks/", data={"title": "Standup"})
+    with app.app_context():
+        tid = Task.query.first().id
+    client.post(
+        f"/tasks/{tid}",
+        data={
+            "title": "Standup",
+            "reminder_at": "2026-06-18T08:00",  # plain bell, unrelated to auto-start
+            "scheduled_date": "2026-06-18",
+            "scheduled_time": "09:00",
+            "kind": "meeting",
+            "auto_start": "1",
+        },
+    )
+    data = client.get("/reminders.json").get_json()
+    rows = [r for r in data if r["title"] == "Standup"]
+    assert len(rows) == 2  # one plain reminder entry, one auto-start entry
+
+    reminder_row = next(r for r in rows if not r["auto_start"])
+    assert reminder_row["at"].startswith("2026-06-18T08:00")
+
+    autostart_row = next(r for r in rows if r["auto_start"])
+    assert autostart_row["at"].startswith("2026-06-18T09:00")
+    assert autostart_row["kind"] == "meeting"
+
+    # unchecking auto_start (hidden fallback field submits "0") drops that entry
+    client.post(
+        f"/tasks/{tid}",
+        data={
+            "title": "Standup",
+            "reminder_at": "2026-06-18T08:00",
+            "scheduled_date": "2026-06-18",
+            "scheduled_time": "09:00",
+            "auto_start": "0",
+        },
+    )
+    data = client.get("/reminders.json").get_json()
+    rows = [r for r in data if r["title"] == "Standup"]
+    assert len(rows) == 1
+    assert rows[0]["auto_start"] is False
+
+
+def test_create_task_with_kind_and_auto_start(client, app):
+    client.post(
+        "/tasks/",
+        data={
+            "title": "Weekly sync",
+            "kind": "meeting",
+            "auto_start": "1",
+            "scheduled_date": "2026-06-18",
+            "scheduled_time": "09:00",
+        },
+    )
+    with app.app_context():
+        t = Task.query.filter_by(title="Weekly sync").first()
+        assert t.kind == "meeting"
+        assert t.auto_start is True
+        assert t.scheduled_time.strftime("%H:%M") == "09:00"
+
+
 # -------------------------------------------------------------------- board
 
 def test_board_renders(client, app):

@@ -5,6 +5,7 @@ import calendar
 import mimetypes
 import os
 from datetime import date, datetime, timedelta
+from datetime import time as datetime_time
 from uuid import uuid4
 
 from flask import (
@@ -21,7 +22,7 @@ from werkzeug.utils import secure_filename
 
 from ..extensions import db
 from ..localtime import to_utc_naive
-from ..models import Attachment, Comment, Project, Tag, Task, TimeEntry, utcnow
+from ..models import Attachment, Comment, Project, Tag, Task, TimeEntry, get_setting, set_setting, utcnow
 from ..quickparse import parse_quick_add
 
 bp = Blueprint("tasks", __name__, url_prefix="/tasks")
@@ -78,16 +79,42 @@ def planner_context() -> dict:
     today = date.today()
     open_tasks = Task.query.filter_by(archived=False, done=False)
 
+    sort_mode = get_setting("task_sort") or "date"
+    sort_dir = get_setting("task_sort_dir") or "asc"
+    reverse = sort_dir == "desc"
+
+    if sort_mode == "priority":
+        # Natural/"asc" order is highest priority first.
+        prio = Task.priority.asc() if reverse else Task.priority.desc()
+        today_order = (prio, Task.scheduled_date, Task.sort_order, Task.id.desc())
+        upcoming_order = (prio, Task.scheduled_date, Task.sort_order)
+    elif sort_mode == "time":
+        # Natural/"asc" order is earliest time first; tasks without a specific
+        # time always fall to the end, whichever direction is chosen.
+        sched_time = Task.scheduled_time.desc() if reverse else Task.scheduled_time
+        sched_date = Task.scheduled_date.desc() if reverse else Task.scheduled_date
+        today_order = (
+            Task.scheduled_time.is_(None), sched_time,
+            sched_date, Task.sort_order, Task.id.desc(),
+        )
+        upcoming_order = (sched_date, Task.scheduled_time.is_(None), sched_time, Task.sort_order)
+    else:  # "date" — natural/"asc" order is soonest date first (drag order within a date)
+        sched_date = Task.scheduled_date.desc() if reverse else Task.scheduled_date
+        today_order = (sched_date, Task.sort_order, Task.id.desc())
+        upcoming_order = (sched_date, Task.sort_order)
+
     today_tasks = (
         open_tasks.filter(Task.scheduled_date.isnot(None), Task.scheduled_date <= today)
-        .order_by(Task.scheduled_date, Task.sort_order, Task.id.desc())
+        .order_by(*today_order)
         .all()
     )
     upcoming_tasks = (
         open_tasks.filter(Task.scheduled_date > today)
-        .order_by(Task.scheduled_date, Task.sort_order)
+        .order_by(*upcoming_order)
         .all()
     )
+    # Backlog tasks never have a scheduled date/time, so "time" sorting can't
+    # apply to them — priority is the one criterion that's always meaningful.
     backlog_tasks = (
         open_tasks.filter(Task.scheduled_date.is_(None))
         .order_by(Task.priority.desc(), Task.sort_order, Task.id.desc())
@@ -108,6 +135,8 @@ def planner_context() -> dict:
         "done_tasks": done_tasks,
         "overdue_count": overdue_count,
         "running": _running_entry(),
+        "task_sort": sort_mode,
+        "task_sort_dir": sort_dir,
     }
 
 
@@ -126,6 +155,15 @@ def _parse_date(val: str | None):
         return None
     try:
         return date.fromisoformat(val)
+    except ValueError:
+        return None
+
+
+def _parse_time(val: str | None):
+    if not val:
+        return None
+    try:
+        return datetime_time.fromisoformat(val)
     except ValueError:
         return None
 
@@ -149,6 +187,19 @@ def new_modal():
 @bp.get("/planner")
 def planner():
     """Re-render the planner sections (event-driven refresh after add/change)."""
+    return render_planner()
+
+
+@bp.post("/sort")
+def set_sort():
+    """Set how Today/Upcoming are ordered: criterion (date/priority/time) and/or direction."""
+    sort = request.form.get("sort")
+    direction = request.form.get("dir")
+    if sort in {"date", "priority", "time"}:
+        set_setting("task_sort", sort)
+    if direction in {"asc", "desc"}:
+        set_setting("task_sort_dir", direction)
+    db.session.commit()
     return render_planner()
 
 
@@ -213,6 +264,7 @@ def create():
     # the task, so it fills scheduled_date (which drives the Today section).
     due = _parse_date(field("due_date"))
     scheduled = _parse_date(field("scheduled_date")) or (parsed.due_date if parsed else None)
+    scheduled_time = _parse_time(field("scheduled_time"))
 
     project_id = field("project_id")
     project_name = field("project")
@@ -231,9 +283,12 @@ def create():
         priority=priority,
         due_date=due,
         scheduled_date=scheduled,
+        scheduled_time=scheduled_time,
         estimate_minutes=estimate,
         recurrence=recurrence,
         reminder_at=_parse_dt_local(field("reminder_at")),
+        kind=field("kind") or "task",
+        auto_start="1" in request.form.getlist("auto_start"),
         project_id=project_id,
     )
 
@@ -283,6 +338,8 @@ def update(task_id: int):
     task.priority = int(request.form.get("priority") or 0)
     task.due_date = _parse_date(request.form.get("due_date"))
     task.scheduled_date = _parse_date(request.form.get("scheduled_date"))
+    if "scheduled_time" in request.form:
+        task.scheduled_time = _parse_time(request.form.get("scheduled_time"))
     task.estimate_minutes = (
         int(request.form["estimate_minutes"])
         if request.form.get("estimate_minutes")
@@ -297,6 +354,10 @@ def update(task_id: int):
         task.recurrence = request.form.get("recurrence", "")
     if "reminder_at" in request.form:
         task.reminder_at = _parse_dt_local(request.form.get("reminder_at"))
+    if "kind" in request.form:
+        task.kind = request.form.get("kind") or "task"
+    if "auto_start" in request.form:
+        task.auto_start = "1" in request.form.getlist("auto_start")
     if "tags" in request.form:
         _apply_tags(task, request.form.get("tags"))
     db.session.commit()

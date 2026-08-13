@@ -56,10 +56,16 @@ class Task(db.Model):
     estimate_minutes = db.Column(db.Integer)  # time budget
     due_date = db.Column(db.Date)
     scheduled_date = db.Column(db.Date)
+    scheduled_time = db.Column(db.Time)  # optional time-of-day on the scheduled date
     sort_order = db.Column(db.Integer, default=0)
     archived = db.Column(db.Boolean, default=False, index=True)
     recurrence = db.Column(db.String(20), default="")  # "" | daily | weekly | monthly
-    reminder_at = db.Column(db.DateTime)  # optional reminder time
+    reminder_at = db.Column(db.DateTime)  # optional reminder time (notification only)
+    kind = db.Column(db.String(20), default="task")  # task | meeting
+    # When set (with scheduled_date + scheduled_time both present), the tracker
+    # auto-starts at that moment instead of waiting to be started by hand.
+    # Meetings also auto-stop after estimate_minutes.
+    auto_start = db.Column(db.Boolean, default=False)
 
     project_id = db.Column(db.Integer, db.ForeignKey("project.id"))
 
@@ -107,10 +113,13 @@ class Task(db.Model):
             "estimate_minutes": self.estimate_minutes,
             "due_date": self.due_date.isoformat() if self.due_date else None,
             "scheduled_date": self.scheduled_date.isoformat() if self.scheduled_date else None,
+            "scheduled_time": self.scheduled_time.isoformat() if self.scheduled_time else None,
             "sort_order": self.sort_order,
             "archived": self.archived,
             "recurrence": self.recurrence,
             "reminder_at": self.reminder_at.isoformat() if self.reminder_at else None,
+            "kind": self.kind,
+            "auto_start": self.auto_start,
             "project_id": self.project_id,
             "tag_ids": [t.id for t in self.tags],
             "created_at": self.created_at.isoformat() if self.created_at else None,
@@ -301,6 +310,8 @@ DEFAULT_SETTINGS = {
     "rolling_periods": "0",
     "theme": "dark",
     "density": "comfortable",
+    "task_sort": "date",
+    "task_sort_dir": "asc",
 }
 
 

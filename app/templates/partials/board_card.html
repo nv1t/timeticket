@@ -7,7 +7,9 @@
     {% if task.project %}<span class="badge proj"><span class="pdot" style="background:{{ task.project.color }}"></span>{{ task.project.name }}</span>{% endif %}
     {% for tag in task.tags %}<span class="badge tag">{{ tag.name }}</span>{% endfor %}
     {% if task.recurrence %}<span title="Repeats {{ task.recurrence }}">🔁</span>{% endif %}
+    {% if task.kind == 'meeting' %}<span title="Meeting">📅</span>{% endif %}
     {% if task.reminder_at %}<span title="Reminder">🔔</span>{% endif %}
+    {% if task.auto_start and task.scheduled_time %}<span title="Auto-starts tracker at {{ task.scheduled_time.strftime('%H:%M') }}">▶️</span>{% endif %}
   </div>
   <div class="board-card-meta">
     ⏱ {{ task.tracked_seconds | fmt_duration }}{% if task.estimate_minutes %} / {{ task.estimate_minutes }}m{% endif %}

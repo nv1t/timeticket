@@ -45,8 +45,17 @@
         <label>Estimate (min)
           <input type="number" name="estimate_minutes" min="0" step="5">
         </label>
+        <label>Kind
+          <select name="kind">
+            <option value="task" selected>Task</option>
+            <option value="meeting">Meeting</option>
+          </select>
+        </label>
         <label>Due<input type="date" name="due_date"></label>
         <label>Scheduled<input type="date" name="scheduled_date"></label>
+        <label>At (optional)
+          <input type="time" name="scheduled_time">
+        </label>
         <label>🔁 Repeat
           <select name="recurrence">
             {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly')] %}
@@ -58,6 +67,18 @@
           <input type="datetime-local" name="reminder_at">
         </label>
         <label>Tags<input type="text" name="tags" data-ac-tags placeholder="tags, comma,separated"></label>
+        <div class="auto-start-row">
+          <div class="auto-start-info">
+            <span class="auto-start-label">▶️ Auto-start tracker</span>
+            <span class="auto-start-hint">Starts automatically at the scheduled date + time above</span>
+            <span class="auto-start-warn hidden">⚠️ That date/time is in the past — update it above, or this won't fire</span>
+          </div>
+          <label class="toggle">
+            <input type="hidden" name="auto_start" value="0">
+            <input type="checkbox" name="auto_start" value="1">
+            <span class="toggle-track"></span>
+          </label>
+        </div>
       </div>
       <div class="modal-actions">
         <button class="btn-ghost" type="button"

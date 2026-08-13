@@ -16,7 +16,9 @@
               title="Click to open · double-click to rename">{{ task.title }}</span>
         {% if task.notes or task.definition_of_done %}<span class="has-notes" title="Has details">📝</span>{% endif %}
         {% if task.recurrence %}<span class="has-notes" title="Repeats {{ task.recurrence }}">🔁</span>{% endif %}
+        {% if task.kind == 'meeting' %}<span class="has-notes" title="Meeting">📅</span>{% endif %}
         {% if task.reminder_at %}<span class="has-notes" title="Reminder {{ task.reminder_at | localtime('%b %-d %H:%M') }}">🔔</span>{% endif %}
+        {% if task.auto_start and task.scheduled_time %}<span class="has-notes" title="Auto-starts tracker at {{ task.scheduled_time.strftime('%H:%M') }}">▶️</span>{% endif %}
         {% if task.priority %}<span class="badge prio">P{{ task.priority }}</span>{% endif %}
         {% if task.project %}<span class="badge proj badge-link"
               title="Filter by {{ task.project.name }}"
@@ -29,6 +31,7 @@
       </div>
       <div class="task-meta">
         {% if task.due_date %}<span class="meta-due {{ 'overdue' if task.due_date < today else ('due-today' if task.due_date == today) }}">📅 {{ task.due_date.isoformat() }}</span>{% endif %}
+        {% if task.scheduled_time %}<span class="meta-due">🕐 {{ task.scheduled_time.strftime('%H:%M') }}</span>{% endif %}
         <span class="meta-time">
           ⏱ {{ task.tracked_seconds | fmt_duration }}{% if task.estimate_minutes %} / {{ task.estimate_minutes }}m{% endif %}
         </span>

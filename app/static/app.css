@@ -73,6 +73,7 @@ h1, h2, h3, h4 { margin: 0 0 .6rem; letter-spacing: -.01em; }
   .newtask-btn .nav-label { display: none; }          /* just the + on mobile */
   .newtask-btn .plus { font-size: 1.2rem; }
   .content { padding: 1rem; }
+  .site-clock { display: none; }
 }
 
 .card {
@@ -113,6 +114,8 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 .filters { display: flex; gap: .5rem; margin-bottom: .8rem; flex-wrap: wrap; }
 .filters input[type=search] { flex: 1; min-width: 140px; }
 
+.planner-toolbar { display: flex; align-items: center; gap: .5rem; margin-bottom: .8rem; font-size: .82rem; }
+.planner-toolbar .tab { font-size: .8rem; padding: .25rem .7rem; }
 .planner-section { margin-bottom: 1.2rem; }
 .planner-section h2 { font-size: 1rem; display: flex; align-items: center; gap: .5rem; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -231,6 +234,13 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 .mini-timer .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); animation: pulse 1.5s infinite; flex-shrink: 0; }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
 
+/* Sidebar clock — current browser time. */
+.site-clock {
+  text-align: center; font-size: .8rem; font-variant-numeric: tabular-nums;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: .35rem .6rem;
+  color: var(--text);
+}
+
 /* Office (presence) clock — clock in / out, independent of task timers. */
 .office-clock { display: flex; align-items: center; gap: .45rem; font-size: .85rem; font-variant-numeric: tabular-nums; }
 .office-clock.is-in {
@@ -248,9 +258,37 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 .settings-form .checkbox { flex-direction: row; align-items: center; gap: .4rem; }
 .checkbox-row { display: flex; align-items: center; gap: .6rem; }
 
+/* toggle switch (styled checkbox) */
+.toggle { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: .5rem; cursor: pointer; user-select: none; margin: 0; }
+.toggle input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle-track {
+  position: relative; flex: none; width: 38px; height: 22px; border-radius: 999px;
+  background: var(--border); border: 1px solid var(--border); transition: background .15s ease, border-color .15s ease;
+}
+.toggle-track::after {
+  content: ""; position: absolute; top: 1px; left: 1px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s ease;
+}
+.toggle input:checked + .toggle-track { background: var(--accent); border-color: var(--accent); }
+.toggle input:checked + .toggle-track::after { transform: translateX(16px); background: #fff; }
+.toggle input:focus-visible + .toggle-track { outline: 2px solid var(--primary); outline-offset: 2px; }
+.toggle-label { color: var(--text); font-size: .82rem; }
+
+/* auto-start settings row (paired with the toggle switch above) */
+.auto-start-row {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: .6rem .8rem;
+}
+.auto-start-info { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.auto-start-label { color: var(--text); font-size: .85rem; font-weight: 500; }
+.auto-start-hint { color: var(--muted); font-size: .75rem; }
+.auto-start-warn { color: var(--warn); font-size: .75rem; font-weight: 500; }
+
 /* segmented period control */
 .period-tabs { display: inline-flex; gap: 2px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px; }
-.tab { padding: .3rem .85rem; border-radius: 999px; color: var(--muted); font-size: .85rem; font-weight: 500; }
+.tab { padding: .3rem .85rem; border-radius: 999px; color: var(--muted); font-size: .85rem; font-weight: 500; border: none; background: none; }
 .tab:hover { color: var(--text); }
 .tab.active { background: var(--surface); color: var(--primary); box-shadow: var(--shadow); }
 
