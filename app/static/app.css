@@ -528,6 +528,12 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 }
 .modal-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
 
+/* duration-prompt modal (calendar drop with no estimate set) */
+.duration-presets { display: flex; flex-wrap: wrap; gap: .4rem; margin: .8rem 0; }
+.duration-presets button { padding: .4rem .7rem; }
+.duration-custom { display: flex; gap: .5rem; }
+.duration-custom input { flex: 1; }
+
 /* keyboard shortcuts help */
 kbd {
   display: inline-block; min-width: 1.4rem; text-align: center; font-family: inherit;
@@ -739,6 +745,88 @@ kbd {
 .board-card-meta { font-size: .75rem; color: var(--muted); }
 .sortable-ghost { opacity: .4; }
 @media (max-width: 760px) { .board-col { min-width: 78vw; } }
+
+/* ===== Calendar day view ===== */
+.cal-nav { display: flex; align-items: center; gap: .5rem; margin-bottom: .9rem; }
+.cal-date { display: flex; align-items: center; gap: .5rem; margin-right: .3rem; font-size: .95rem; }
+.cal-layout { display: flex; gap: 1rem; align-items: flex-start; }
+.cal-side {
+  flex: 0 0 220px; display: flex; flex-direction: column; gap: .3rem;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: .7rem .65rem;
+}
+.cal-side h3, .cal-backlog-details summary {
+  font-size: .82rem; margin: 0 0 .3rem; display: flex; align-items: center; gap: .4rem; color: var(--muted);
+}
+.cal-backlog-details { margin-top: .8rem; border-top: 1px solid var(--border); padding-top: .6rem; }
+.cal-backlog-details summary { cursor: pointer; list-style: none; }
+.cal-backlog-details summary::-webkit-details-marker { display: none; }
+
+.cal-grid {
+  flex: 1; min-width: 0; max-height: 70vh; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2);
+}
+.cal-row { display: flex; border-bottom: 1px dotted var(--border); }
+.cal-hour-group:last-child .cal-row:last-child { border-bottom: none; }
+.cal-row-hour { border-top: 2px solid var(--primary); border-bottom-style: dotted; }
+.cal-hour-group:first-child .cal-row-hour { border-top: none; }
+.cal-row-now { background: var(--primary-weak); }
+.cal-time {
+  flex: 0 0 56px; padding: .15rem .5rem; font-size: .7rem; color: var(--muted);
+  text-align: right; font-variant-numeric: tabular-nums; border-right: 1px solid var(--border);
+  line-height: 1.6rem;
+}
+.cal-row-hour .cal-time { font-size: .78rem; font-weight: 700; color: var(--text); }
+.cal-row-now .cal-time { color: var(--primary); font-weight: 700; }
+
+.cal-slot { list-style: none; margin: 0; padding: .15rem .3rem; flex: 1; min-height: 1.6rem; display: flex; flex-direction: column; gap: .3rem; }
+.cal-quarter { position: relative; }
+#cal-unscheduled, #cal-backlog { min-height: 2.5rem; padding: .3rem; }
+
+.cal-card {
+  display: flex; align-items: center; gap: .3rem; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 7px; padding: .3rem .4rem; font-size: .8rem;
+}
+.cal-card.prio-3 { border-left: 3px solid var(--danger); }
+.cal-card.prio-2 { border-left: 3px solid var(--warn); }
+.cal-card-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.cal-card-title:hover { color: var(--primary); }
+.cal-card-time, .cal-card-est { font-size: .7rem; color: var(--muted); white-space: nowrap; }
+.cal-card-live { color: var(--danger); animation: pulse 1.5s infinite; }
+
+/* A card spanning multiple 15-min slots (has a real estimate) overlays the
+   grid like a real calendar event block, instead of pushing every row below
+   it taller — it's taken out of flow and floats over its start row, so the
+   grid's row heights stay constant regardless of how long an event runs. */
+.cal-card-tall {
+  position: absolute; top: .15rem; left: .3rem; right: .3rem; z-index: 2;
+  align-items: flex-start; flex-wrap: wrap; align-content: flex-start;
+  background: color-mix(in srgb, var(--primary) 16%, var(--surface));
+  box-shadow: var(--shadow);
+  margin-right: .15rem; /* breathing room between side-by-side columns */
+  /* The card visually overlays every slot it spans, but it must not swallow
+     drag/drop or clicks meant for the (empty) slots underneath it — only its
+     own handle and title stay interactive; everything else passes through. */
+  pointer-events: none;
+}
+.cal-card-tall .cal-card-title { flex-basis: 100%; white-space: normal; }
+.cal-card-tall .drag-handle { align-self: flex-start; }
+.cal-card-tall .drag-handle, .cal-card-tall .cal-card-title { pointer-events: auto; }
+.cal-side .empty, .cal-slot > .empty { font-size: .78rem; padding: .2rem .3rem; }
+
+/* Drag handle: the base .drag-handle (used on planner rows) is opacity:0
+   until hovering a .task — that selector doesn't match .cal-card, so on the
+   calendar it needs its own always-visible, clearly-grabbable affordance. */
+.cal-card .drag-handle {
+  opacity: .6; cursor: grab; flex: none; padding: 0 .15rem; margin: -.15rem 0;
+  border-radius: 4px; align-self: stretch; display: flex; align-items: center;
+}
+.cal-card .drag-handle:hover, .cal-card:hover .drag-handle { opacity: 1; background: var(--surface-2); }
+.cal-card:active { cursor: grabbing; }
+
+@media (max-width: 760px) {
+  .cal-layout { flex-direction: column; }
+  .cal-side { flex: 1 1 auto; width: 100%; }
+}
 
 /* ===== cleaner: svg icons, section dots, soft badges ===== */
 .ic { width: 18px; height: 18px; display: inline-block; vertical-align: middle; flex-shrink: 0; }

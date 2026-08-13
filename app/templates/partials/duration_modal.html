@@ -1,0 +1,35 @@
+<div class="modal-backdrop" onclick="if(event.target===this)this.closest('#modal').innerHTML='';">
+  <div class="modal" role="dialog" aria-label="Set duration">
+    <div class="modal-head">
+      <h3>How long is this?</h3>
+      <button class="icon-btn" title="Close (Esc)"
+              onclick="document.getElementById('modal').innerHTML='';">✕</button>
+    </div>
+    <p class="muted">
+      “{{ task.title }}” doesn't have an estimate yet, so the calendar can't show how long it runs.
+    </p>
+    <form class="edit-form"
+          hx-post="{{ url_for('tasks.schedule_duration', task_id=task.id) }}"
+          hx-target="#calendar" hx-swap="innerHTML"
+          hx-on::after-request="if(event.detail.successful){ document.getElementById('modal').innerHTML=''; }">
+      <input type="hidden" name="hour" value="{{ hour }}">
+      <input type="hidden" name="minute" value="{{ minute }}">
+      <input type="hidden" name="date" value="{{ date }}">
+
+      <div class="duration-presets">
+        {% for mins, lbl in [(15,'15m'),(30,'30m'),(45,'45m'),(60,'1h'),(90,'1h30m'),(120,'2h'),(180,'3h'),(240,'4h')] %}
+          <button type="submit" name="preset_minutes" value="{{ mins }}" class="btn-ghost">{{ lbl }}</button>
+        {% endfor %}
+      </div>
+
+      <div class="duration-custom">
+        <input type="number" name="custom_minutes" min="1" max="1440" step="5" placeholder="Custom minutes">
+        <button type="submit" class="primary">Set</button>
+      </div>
+
+      <div class="modal-actions">
+        <button type="submit" name="skip" value="1" class="btn-ghost" formnovalidate>Skip for now</button>
+      </div>
+    </form>
+  </div>
+</div>

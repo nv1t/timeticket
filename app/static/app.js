@@ -513,6 +513,7 @@
       });
     });
     initBoardSortable();
+    initCalendarSortable();
   }
 
   // Kanban board: drag cards between columns to reschedule / complete.
@@ -531,6 +532,59 @@
             window.htmx.ajax("POST", ROUTES.boardMove, {
               values: { to: dest.dataset.col, "ids[]": ids },
               target: "#board", swap: "innerHTML",
+            });
+          }
+        },
+      });
+    });
+  }
+
+  // Calendar day view: drag tasks onto an hour, the Unscheduled rail, or
+  // back to the Backlog. Every .cal-slot shares one group so a card can move
+  // between any of them; the destination's data-hour ("", "backlog", or a
+  // number) tells the server what to set.
+  function initCalendarSortable() {
+    if (!window.Sortable) return;
+    document.querySelectorAll(".cal-slot").forEach(function (list) {
+      if (list._sortable) return;
+      list._sortable = new window.Sortable(list, {
+        group: "calendar", handle: ".drag-handle", animation: 150, draggable: ".cal-card",
+        onEnd: function (evt) {
+          var dest = evt.to;
+          var layout = dest.closest(".cal-layout");
+          var viewDate = layout ? layout.dataset.viewDate : "";
+          var hour = dest.dataset.hour;
+
+          // Dropped onto a real time slot (not the Unscheduled rail or
+          // Backlog) with no estimate yet -> the calendar can't show its
+          // real length, so ask for a duration before finishing the move.
+          var movedToRealHour = hour !== "" && hour !== "backlog";
+          var changedSlot = evt.from !== dest;
+          if (movedToRealHour && changedSlot && !evt.item.dataset.estimate && window.htmx) {
+            var url = "/tasks/" + evt.item.dataset.id + "/duration-prompt" +
+              "?hour=" + encodeURIComponent(hour) +
+              "&minute=" + encodeURIComponent(dest.dataset.minute || "0") +
+              "&date=" + encodeURIComponent(viewDate);
+            window.htmx.ajax("GET", url, { target: "#modal", swap: "innerHTML" });
+            return;
+          }
+
+          var ids = Array.prototype.map.call(
+            dest.querySelectorAll(":scope > .cal-card"), function (c) { return c.dataset.id; }
+          );
+          if (window.htmx && ROUTES.calendarMove) {
+            // Swapping #calendar's innerHTML replaces #cal-grid with a fresh
+            // element that starts scrolled to the top — carry the scroll
+            // position across so a drop doesn't jump the view back to 00:00.
+            var oldGrid = document.getElementById("cal-grid");
+            var scrollTop = oldGrid ? oldGrid.scrollTop : 0;
+            var done = window.htmx.ajax("POST", ROUTES.calendarMove, {
+              values: { hour: dest.dataset.hour, minute: dest.dataset.minute || "0", date: viewDate, "ids[]": ids },
+              target: "#calendar", swap: "innerHTML",
+            });
+            Promise.resolve(done).then(function () {
+              var newGrid = document.getElementById("cal-grid");
+              if (newGrid) newGrid.scrollTop = scrollTop;
             });
           }
         },
@@ -1113,10 +1167,19 @@
   setInterval(tickClocks, 1000);
 
   // ---- wire up ----------------------------------------------------------
+  // Land the calendar day-view scrolled to roughly the current time instead
+  // of midnight, so a fresh visit doesn't start with a long scroll-past.
+  function scrollCalendarToNow() {
+    var grid = document.getElementById("cal-grid");
+    var now = grid && grid.querySelector(".cal-row-now");
+    if (now) now.scrollIntoView({ block: "center" });
+  }
+
   function boot() {
     tickClocks();
     pomo._fired = false;
     syncTimer(); syncPomo(); paintOffice(); initSortable(); initTagAutocomplete(); initSmartAutocomplete(); applyPomoCollapse();
+    scrollCalendarToNow();
     syncReminders();
     if ("Notification" in window && Notification.permission === "default") {
       Notification.requestPermission();

@@ -1,0 +1,32 @@
+{% set in_grid = in_grid | default(false) %}
+{% set card_index = card_index | default(0) %}
+{% set card_count = card_count | default(1) %}
+{% set span = ((((task.estimate_minutes or 15) / 15) | round(0, 'ceil')) | int) if in_grid else 1 %}
+{% set card_style = [] %}
+{% if span > 1 %}
+  {# min-height, not height: a long title that wraps to more lines than the
+     duration-based size allows for must grow the box, not spill text past
+     its bottom edge into whatever sits below. #}
+  {% set _ = card_style.append('min-height: ' ~ ((span * 1.9) - 0.3) ~ 'rem') %}
+  {% if card_count > 1 %}
+    {# Two or more overlapping events at the same time: lay them out as
+       side-by-side columns instead of fully overlapping each other. #}
+    {% set _ = card_style.append('left: calc(.3rem + (100% - .6rem) * ' ~ card_index ~ ' / ' ~ card_count ~ ')') %}
+    {% set _ = card_style.append('width: calc((100% - .6rem) / ' ~ card_count ~ ')') %}
+    {% set _ = card_style.append('right: auto') %}
+  {% endif %}
+{% endif %}
+<li class="cal-card prio-{{ task.priority }} {{ 'cal-card-tall' if span > 1 }}" data-id="{{ task.id }}"
+    data-estimate="{{ task.estimate_minutes or '' }}"
+    {% if card_style %}style="{{ card_style | join('; ') }}"{% endif %}>
+  <span class="drag-handle" title="Drag to reschedule">⠿</span>
+  <span class="task-title cal-card-title"
+        data-detail="{{ url_for('tasks.detail', task_id=task.id) }}"
+        data-rename="{{ url_for('tasks.rename', task_id=task.id) }}"
+        title="Click to open · double-click to rename">
+    {% if task.kind == 'meeting' %}📅{% endif %}{{ task.title }}
+  </span>
+  {% if task.scheduled_time %}<span class="cal-card-time">{{ task.scheduled_time.strftime('%H:%M') }}</span>{% endif %}
+  {% if task.estimate_minutes %}<span class="cal-card-est">{{ task.estimate_minutes }}m</span>{% endif %}
+  {% if running and running.task_id == task.id %}<span class="cal-card-live" title="Tracking now">●</span>{% endif %}
+</li>

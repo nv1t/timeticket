@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Calendar</h1>
+    <p class="muted page-sub">Drag tasks onto a time to schedule them.</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn-ghost" href="{{ url_for('main.index') }}">☰ List view</a>
+  </div>
+</div>
+
+<div id="calendar">
+  {% include "partials/calendar_body.html" %}
+</div>
+{% endblock %}

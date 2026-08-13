@@ -18,6 +18,7 @@
       reminders: "{{ url_for('main.reminders_json') }}",
       board: "{{ url_for('main.board') }}",
       boardMove: "{{ url_for('tasks.board_move') }}",
+      calendarMove: "{{ url_for('tasks.calendar_move') }}",
       commandTasks: "{{ url_for('tasks.command_search') }}",
       bulk: "{{ url_for('tasks.bulk') }}"
     };
@@ -41,6 +42,7 @@
       <nav class="side-nav">
         <a href="{{ url_for('main.index') }}" class="nav-item {{ 'active' if request.endpoint == 'main.index' }}">{{ icon('today', 'nav-ico') }}<span class="nav-label">Today</span></a>
         <a href="{{ url_for('main.board') }}" class="nav-item {{ 'active' if request.endpoint == 'main.board' }}">{{ icon('board', 'nav-ico') }}<span class="nav-label">Board</span></a>
+        <a href="{{ url_for('main.calendar_view') }}" class="nav-item {{ 'active' if request.endpoint == 'main.calendar_view' }}">{{ icon('calendar', 'nav-ico') }}<span class="nav-label">Calendar</span></a>
         <a href="{{ url_for('reports.index') }}" class="nav-item {{ 'active' if request.endpoint == 'reports.index' }}">{{ icon('reports', 'nav-ico') }}<span class="nav-label">Reports</span></a>
         <a href="{{ url_for('manage.index') }}" class="nav-item {{ 'active' if request.endpoint == 'manage.index' }}">{{ icon('manage', 'nav-ico') }}<span class="nav-label">Manage</span></a>
         <a href="{{ url_for('main.settings_page') }}" class="nav-item {{ 'active' if request.endpoint == 'main.settings_page' }}">{{ icon('settings', 'nav-ico') }}<span class="nav-label">Settings</span></a>

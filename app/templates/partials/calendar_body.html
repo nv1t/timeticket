@@ -1,0 +1,56 @@
+<div class="cal-nav">
+  <a class="icon-btn" title="Previous day" href="{{ url_for('main.calendar_view', date=prev_date.isoformat()) }}">‹</a>
+  <div class="cal-date">
+    <strong>{{ view_date.strftime('%A, %b %-d') }}</strong>
+    {% if view_date == today %}<span class="count">Today</span>{% endif %}
+  </div>
+  <a class="icon-btn" title="Next day" href="{{ url_for('main.calendar_view', date=next_date.isoformat()) }}">›</a>
+  {% if view_date != today %}
+    <a class="btn-ghost small" href="{{ url_for('main.calendar_view') }}">Today</a>
+  {% endif %}
+</div>
+
+<div class="cal-layout" data-view-date="{{ view_date.isoformat() }}">
+  <aside class="cal-side">
+    <h3>Unscheduled <span class="count">{{ unscheduled_tasks | length }}</span></h3>
+    <ul class="cal-slot" id="cal-unscheduled" data-hour="">
+      {% for task in unscheduled_tasks %}
+        {% include "partials/calendar_card.html" %}
+      {% else %}
+        <li class="empty muted">Nothing unscheduled</li>
+      {% endfor %}
+    </ul>
+
+    <details class="cal-backlog-details" open>
+      <summary>Backlog <span class="count">{{ backlog_tasks | length }}</span></summary>
+      <ul class="cal-slot" id="cal-backlog" data-hour="backlog">
+        {% for task in backlog_tasks %}
+          {% include "partials/calendar_card.html" %}
+        {% else %}
+          <li class="empty muted">Backlog is empty</li>
+        {% endfor %}
+      </ul>
+    </details>
+  </aside>
+
+  <div class="cal-grid" id="cal-grid">
+    {% for h in hours %}
+      <div class="cal-hour-group">
+        {% for m in quarters %}
+          <div class="cal-row {{ 'cal-row-hour' if m == 0 }} {{ 'cal-row-now' if view_date == today and h == now_hour and m == now_quarter }}">
+            <div class="cal-time">{{ "%02d:00" % h if m == 0 else "" }}</div>
+            <ul class="cal-slot cal-quarter" id="cal-slot-{{ h }}-{{ m }}" data-hour="{{ h }}" data-minute="{{ m }}">
+              {% set in_grid = true %}
+              {% set slot_tasks = tasks_by_slot.get((h, m), []) %}
+              {% set card_count = slot_tasks | length %}
+              {% for task in slot_tasks %}
+                {% set card_index = loop.index0 %}
+                {% include "partials/calendar_card.html" %}
+              {% endfor %}
+            </ul>
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</div>

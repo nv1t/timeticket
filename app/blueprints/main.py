@@ -150,6 +150,14 @@ def board():
     return render_template("board.html", **planner_context())
 
 
+@bp.get("/calendar")
+def calendar_view():
+    """Day-view calendar — drag tasks onto an hour to schedule them."""
+    from .tasks import calendar_context
+
+    return render_template("calendar.html", **calendar_context(request.args.get("date")))
+
+
 @bp.get("/shortcuts")
 def shortcuts():
     """Keyboard-shortcuts help overlay."""

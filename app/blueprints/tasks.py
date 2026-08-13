@@ -4,6 +4,7 @@ from __future__ import annotations
 import calendar
 import mimetypes
 import os
+from collections import defaultdict
 from datetime import date, datetime, timedelta
 from datetime import time as datetime_time
 from uuid import uuid4
@@ -21,7 +22,7 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 from ..extensions import db
-from ..localtime import to_utc_naive
+from ..localtime import to_local, to_utc_naive
 from ..models import Attachment, Comment, Project, Tag, Task, TimeEntry, get_setting, set_setting, utcnow
 from ..quickparse import parse_quick_add
 
@@ -193,6 +194,71 @@ def render_planner():
 def render_board():
     """Render the Kanban board columns (for swaps into #board)."""
     return render_template("partials/board.html", **planner_context())
+
+
+def _parse_view_date(date_str: str | None) -> date:
+    if date_str:
+        try:
+            return date.fromisoformat(date_str)
+        except ValueError:
+            pass
+    return date.today()
+
+
+CAL_QUARTERS = (0, 15, 30, 45)
+
+
+def calendar_context(date_str: str | None = None) -> dict:
+    """Day-view calendar: one day's tasks bucketed into 15-minute slots, plus
+    a backlog rail to drag anything onto the day."""
+    today = date.today()
+    view_date = _parse_view_date(date_str)
+
+    open_tasks = Task.query.filter_by(archived=False, done=False)
+    day_tasks = (
+        open_tasks.filter(Task.scheduled_date == view_date)
+        .order_by(Task.sort_order, Task.id.desc())
+        .all()
+    )
+
+    tasks_by_slot = defaultdict(list)
+    unscheduled_tasks = []
+    for t in day_tasks:
+        if t.scheduled_time:
+            quarter = (t.scheduled_time.minute // 15) * 15
+            tasks_by_slot[(t.scheduled_time.hour, quarter)].append(t)
+        else:
+            unscheduled_tasks.append(t)
+    for bucket in tasks_by_slot.values():
+        bucket.sort(key=lambda t: (t.scheduled_time, t.sort_order))
+
+    backlog_tasks = (
+        open_tasks.filter(Task.scheduled_date.is_(None))
+        .order_by(Task.priority.desc(), Task.sort_order, Task.id.desc())
+        .all()
+    )
+
+    now_local = to_local(utcnow())
+
+    return {
+        "view_date": view_date,
+        "today": today,
+        "prev_date": view_date - timedelta(days=1),
+        "next_date": view_date + timedelta(days=1),
+        "hours": range(24),
+        "quarters": CAL_QUARTERS,
+        "tasks_by_slot": tasks_by_slot,
+        "unscheduled_tasks": unscheduled_tasks,
+        "backlog_tasks": backlog_tasks,
+        "now_hour": now_local.hour,
+        "now_quarter": (now_local.minute // 15) * 15,
+        "running": _running_entry(),
+    }
+
+
+def render_calendar(date_str: str | None = None):
+    """Render the calendar day view (for swaps into #calendar)."""
+    return render_template("partials/calendar_body.html", **calendar_context(date_str))
 
 
 def _parse_date(val: str | None):
@@ -640,6 +706,75 @@ def board_move():
     if became_done:
         resp.headers["HX-Trigger"] = "task-done"
     return resp
+
+
+def _place_on_calendar(task: Task, view_date: date, hour: str, minute: str = "0") -> None:
+    """Set a task's scheduled_date/scheduled_time from a calendar drop target.
+    ``hour`` is "backlog", "" (the day's Unscheduled rail), or an hour number."""
+    if hour == "backlog":
+        task.scheduled_date = None
+        task.scheduled_time = None
+    elif hour == "":
+        task.scheduled_date = view_date
+        task.scheduled_time = None
+    else:
+        task.scheduled_date = view_date
+        task.scheduled_time = datetime_time(int(hour), int(minute or 0))
+
+
+@bp.post("/calendar/move")
+def calendar_move():
+    """Calendar day-view drag: drop tasks onto a 15-minute slot, the day's
+    Unscheduled rail, or back to the Backlog. Position within a slot sets
+    sort_order."""
+    date_str = request.form.get("date")
+    view_date = _parse_view_date(date_str)
+    hour = request.form.get("hour", "")
+    minute = request.form.get("minute") or "0"
+    ids = request.form.getlist("ids[]") or request.form.getlist("ids")
+    for position, raw in enumerate(ids):
+        task = db.session.get(Task, int(raw))
+        if not task:
+            continue
+        task.sort_order = position
+        _place_on_calendar(task, view_date, hour, minute)
+    db.session.commit()
+    return render_calendar(date_str)
+
+
+@bp.get("/<int:task_id>/duration-prompt")
+def duration_prompt(task_id: int):
+    """Modal asking for a duration when a task with no estimate is dropped
+    onto a specific calendar time — the calendar can only show an event's
+    real length once it has one."""
+    task = db.session.get(Task, task_id) or abort(404)
+    return render_template(
+        "partials/duration_modal.html",
+        task=task,
+        hour=request.args.get("hour", ""),
+        minute=request.args.get("minute", "0"),
+        date=request.args.get("date", ""),
+    )
+
+
+@bp.post("/<int:task_id>/schedule-duration")
+def schedule_duration(task_id: int):
+    """Finish a calendar drop that needed a duration first: optionally set
+    estimate_minutes (skipped if the "Skip" button was used), then place the
+    task on the day/slot it was dropped on."""
+    task = db.session.get(Task, task_id) or abort(404)
+    if not request.form.get("skip"):
+        minutes = request.form.get("custom_minutes") or request.form.get("preset_minutes")
+        if minutes:
+            try:
+                task.estimate_minutes = max(1, int(minutes))
+            except ValueError:
+                pass
+    date_str = request.form.get("date")
+    view_date = _parse_view_date(date_str)
+    _place_on_calendar(task, view_date, request.form.get("hour", ""), request.form.get("minute", "0"))
+    db.session.commit()
+    return render_calendar(date_str)
 
 
 @bp.post("/<int:task_id>/plan-today")
