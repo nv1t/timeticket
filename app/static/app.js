@@ -1045,9 +1045,9 @@
   // the auto-start toggle on for you. Switching back doesn't turn it off —
   // that'd fight a deliberate choice the user just made.
   document.body.addEventListener("change", function (e) {
-    var sel = e.target.closest('select[name="kind"]');
-    if (!sel || sel.value !== "meeting") return;
-    var form = sel.closest("form");
+    var input = e.target.matches && e.target.matches('input[name="kind"]') ? e.target : null;
+    if (!input || input.value !== "meeting") return;
+    var form = input.closest("form");
     var cb = form && form.querySelector('input[name="auto_start"][type="checkbox"]');
     if (cb && !cb.checked) cb.checked = true;
   });

@@ -4,97 +4,126 @@
           onclick="document.getElementById('modal').innerHTML='';">✕</button>
 </div>
 
+{% set show_details = task.notes or task.definition_of_done %}
+{% set is_custom = task.recurrence and ((task.recurrence_interval or 1) > 1 or task.recurrence_weekdays) %}
+{% set unit = {'daily': 'day', 'weekly': 'week', 'monthly': 'month'}.get(task.recurrence, 'week') %}
+{% set show_more_sched = task.recurrence or task.reminder_at or task.kind == 'meeting' or task.auto_start or task.scheduled_time %}
+
 <form class="edit-form"
       hx-post="{{ url_for('tasks.update', task_id=task.id) }}"
       hx-target="#task-modal-body" hx-swap="innerHTML">
   <label>Title<input type="text" name="title" value="{{ task.title }}" required></label>
-  <label>Description (markdown)
-    <textarea name="notes" rows="4" placeholder="What is this task about?">{{ task.notes or '' }}</textarea>
-  </label>
-  <label>✓ Definition of done
-    <textarea name="definition_of_done" rows="3"
-              placeholder="How will you know it's complete?">{{ task.definition_of_done or '' }}</textarea>
-  </label>
+
+  <div class="field-block">
+    <span class="field-label">Priority</span>
+    <div class="priority-picker">
+      {% for v, lbl in [(0,'None'),(1,'Low'),(2,'Med'),(3,'High')] %}
+        <label class="priority-pill p{{ v }}">
+          <input type="radio" name="priority" value="{{ v }}" {{ 'checked' if task.priority == v }}>
+          <span>{{ lbl }}</span>
+        </label>
+      {% endfor %}
+    </div>
+  </div>
   <div class="edit-grid">
-    <label>Priority
-      <select name="priority">
-        {% for v, lbl in [(0,'None'),(1,'Low'),(2,'Medium'),(3,'High')] %}
-          <option value="{{ v }}" {{ 'selected' if task.priority == v }}>{{ lbl }}</option>
-        {% endfor %}
-      </select>
-    </label>
     <label>Project
       <input type="text" name="project" list="dl-projects" placeholder="No project"
              value="{{ task.project.name if task.project else '' }}">
     </label>
-    <label>Estimate (min)
-      <input type="number" name="estimate_minutes" min="0" step="5" value="{{ task.estimate_minutes or '' }}">
-    </label>
-    <label>Kind
-      <select name="kind">
-        {% for v, lbl in [('task','Task'),('meeting','Meeting')] %}
-          <option value="{{ v }}" {{ 'selected' if (task.kind or 'task') == v }}>{{ lbl }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>Due<input type="date" name="due_date" value="{{ task.due_date.isoformat() if task.due_date else '' }}"></label>
-    <label>Scheduled<input type="date" name="scheduled_date" value="{{ task.scheduled_date.isoformat() if task.scheduled_date else '' }}"></label>
-    <label>At (optional)
-      <input type="time" name="scheduled_time" value="{{ task.scheduled_time.strftime('%H:%M') if task.scheduled_time else '' }}">
-    </label>
-    {% set is_custom = task.recurrence and ((task.recurrence_interval or 1) > 1 or task.recurrence_weekdays) %}
-    {% set unit = {'daily': 'day', 'weekly': 'week', 'monthly': 'month'}.get(task.recurrence, 'week') %}
-    <label>🔁 Repeat
-      <select name="recurrence" data-recur-select>
-        {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly'),('custom','Custom…')] %}
-          <option value="{{ v }}"
-            {{ 'selected' if (is_custom and v == 'custom') or (not is_custom and (task.recurrence or '') == v) }}>
-            {{ lbl }}
-          </option>
-        {% endfor %}
-      </select>
-    </label>
-    <div class="recur-custom-row {{ '' if is_custom else 'hidden' }}" data-recur-custom-wrap>
-      <span class="muted">Every</span>
-      <input type="number" name="recurrence_interval" min="1" max="99"
-             value="{{ task.recurrence_interval or 1 }}">
-      <select name="recurrence_unit" data-recur-unit>
-        {% for v, lbl in [('day','day(s)'),('week','week(s)'),('month','month(s)')] %}
-          <option value="{{ v }}" {{ 'selected' if unit == v }}>{{ lbl }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="recur-weekdays-row {{ '' if (is_custom and unit == 'week') else 'hidden' }}" data-recur-weekdays-wrap>
-      <span class="muted">Repeat on</span>
-      <div class="weekday-chips">
-        {% set wd_selected = (task.recurrence_weekdays or '').split(',') %}
-        {% for idx, lbl in [(0,'Mo'),(1,'Tu'),(2,'We'),(3,'Th'),(4,'Fr'),(5,'Sa'),(6,'Su')] %}
-          <label class="chip">
-            <input type="checkbox" name="recurrence_weekdays[]" value="{{ idx }}"
-                   {{ 'checked' if idx|string in wd_selected }}>
-            <span>{{ lbl }}</span>
-          </label>
-        {% endfor %}
-      </div>
-    </div>
-    <label>🔔 Remind at
-      <input type="datetime-local" name="reminder_at"
-             value="{{ task.reminder_at | localtime('%Y-%m-%dT%H:%M') if task.reminder_at else '' }}">
-    </label>
     <label>Tags<input type="text" name="tags" data-ac-tags value="{{ task.tags | map(attribute='name') | join(', ') }}"></label>
-    <div class="auto-start-row">
-      <div class="auto-start-info">
-        <span class="auto-start-label">▶️ Auto-start tracker</span>
-        <span class="auto-start-hint">Starts automatically at the scheduled date + time above</span>
-        <span class="auto-start-warn hidden">⚠️ That date/time is in the past — update it above, or this won't fire</span>
-      </div>
-      <label class="toggle">
-        <input type="hidden" name="auto_start" value="0">
-        <input type="checkbox" name="auto_start" value="1" {{ 'checked' if task.auto_start }}>
-        <span class="toggle-track"></span>
+    <label>📅 Due<input type="date" name="due_date" value="{{ task.due_date.isoformat() if task.due_date else '' }}"></label>
+    <label>🗓️ Scheduled<input type="date" name="scheduled_date" value="{{ task.scheduled_date.isoformat() if task.scheduled_date else '' }}"></label>
+  </div>
+
+  <details class="modal-more" {{ 'open' if show_details }}>
+    <summary>📝 Description &amp; definition of done</summary>
+    <div class="modal-more-body">
+      <label>Description (markdown)
+        <textarea name="notes" rows="4" placeholder="What is this task about?">{{ task.notes or '' }}</textarea>
+      </label>
+      <label>✓ Definition of done
+        <textarea name="definition_of_done" rows="3"
+                  placeholder="How will you know it's complete?">{{ task.definition_of_done or '' }}</textarea>
       </label>
     </div>
-  </div>
+  </details>
+
+  <details class="modal-more" {{ 'open' if show_more_sched }}>
+    <summary>🗓️ Scheduling, repeat &amp; reminders</summary>
+    <div class="modal-more-body">
+      <div class="field-block">
+        <span class="field-label">Kind</span>
+        <div class="kind-picker">
+          <label class="kind-pill">
+            <input type="radio" name="kind" value="task" {{ 'checked' if (task.kind or 'task') == 'task' }}>
+            <span>📝 Task</span>
+          </label>
+          <label class="kind-pill">
+            <input type="radio" name="kind" value="meeting" {{ 'checked' if task.kind == 'meeting' }}>
+            <span>📅 Meeting</span>
+          </label>
+        </div>
+      </div>
+      <div class="edit-grid">
+        <label>Estimate (min)
+          <input type="number" name="estimate_minutes" min="0" step="5" value="{{ task.estimate_minutes or '' }}">
+        </label>
+        <label>At (optional)
+          <input type="time" name="scheduled_time" value="{{ task.scheduled_time.strftime('%H:%M') if task.scheduled_time else '' }}">
+        </label>
+        <label>🔔 Remind at
+          <input type="datetime-local" name="reminder_at"
+                 value="{{ task.reminder_at | localtime('%Y-%m-%dT%H:%M') if task.reminder_at else '' }}">
+        </label>
+        <label>🔁 Repeat
+          <select name="recurrence" data-recur-select>
+            {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly'),('custom','Custom…')] %}
+              <option value="{{ v }}"
+                {{ 'selected' if (is_custom and v == 'custom') or (not is_custom and (task.recurrence or '') == v) }}>
+                {{ lbl }}
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="recur-custom-row {{ '' if is_custom else 'hidden' }}" data-recur-custom-wrap>
+          <span class="muted">Every</span>
+          <input type="number" name="recurrence_interval" min="1" max="99"
+                 value="{{ task.recurrence_interval or 1 }}">
+          <select name="recurrence_unit" data-recur-unit>
+            {% for v, lbl in [('day','day(s)'),('week','week(s)'),('month','month(s)')] %}
+              <option value="{{ v }}" {{ 'selected' if unit == v }}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="recur-weekdays-row {{ '' if (is_custom and unit == 'week') else 'hidden' }}" data-recur-weekdays-wrap>
+          <span class="muted">Repeat on</span>
+          <div class="weekday-chips">
+            {% set wd_selected = (task.recurrence_weekdays or '').split(',') %}
+            {% for idx, lbl in [(0,'Mo'),(1,'Tu'),(2,'We'),(3,'Th'),(4,'Fr'),(5,'Sa'),(6,'Su')] %}
+              <label class="chip">
+                <input type="checkbox" name="recurrence_weekdays[]" value="{{ idx }}"
+                       {{ 'checked' if idx|string in wd_selected }}>
+                <span>{{ lbl }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="auto-start-row">
+        <div class="auto-start-info">
+          <span class="auto-start-label">▶️ Auto-start tracker</span>
+          <span class="auto-start-hint">Starts automatically at the scheduled date + time above</span>
+          <span class="auto-start-warn hidden">⚠️ That date/time is in the past — update it above, or this won't fire</span>
+        </div>
+        <label class="toggle">
+          <input type="hidden" name="auto_start" value="0">
+          <input type="checkbox" name="auto_start" value="1" {{ 'checked' if task.auto_start }}>
+          <span class="toggle-track"></span>
+        </label>
+      </div>
+    </div>
+  </details>
+
   <div class="modal-actions">
     <button class="btn-ghost" type="button"
             hx-get="{{ url_for('tasks.detail', task_id=task.id) }}"

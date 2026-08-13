@@ -24,82 +24,109 @@
         <code>every week</code>
       </p>
       <label>Title<input type="text" name="title" autocomplete="off" required></label>
-      <label>Description (markdown)
-        <textarea name="notes" rows="4" placeholder="What is this task about?"></textarea>
-      </label>
-      <label>✓ Definition of done
-        <textarea name="definition_of_done" rows="3"
-                  placeholder="How will you know it's complete?"></textarea>
-      </label>
+
+      <div class="field-block">
+        <span class="field-label">Priority</span>
+        <div class="priority-picker">
+          {% for v, lbl in [(0,'None'),(1,'Low'),(2,'Med'),(3,'High')] %}
+            <label class="priority-pill p{{ v }}">
+              <input type="radio" name="priority" value="{{ v }}" {{ 'checked' if v == 0 }}>
+              <span>{{ lbl }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
       <div class="edit-grid">
-        <label>Priority
-          <select name="priority">
-            {% for v, lbl in [(0,'None'),(1,'Low'),(2,'Medium'),(3,'High')] %}
-              <option value="{{ v }}" {{ 'selected' if v == 0 }}>{{ lbl }}</option>
-            {% endfor %}
-          </select>
-        </label>
         <label>Project
           <input type="text" name="project" list="dl-projects" placeholder="No project">
         </label>
-        <label>Estimate (min)
-          <input type="number" name="estimate_minutes" min="0" step="5">
-        </label>
-        <label>Kind
-          <select name="kind">
-            <option value="task" selected>Task</option>
-            <option value="meeting">Meeting</option>
-          </select>
-        </label>
-        <label>Due<input type="date" name="due_date"></label>
-        <label>Scheduled<input type="date" name="scheduled_date"></label>
-        <label>At (optional)
-          <input type="time" name="scheduled_time">
-        </label>
-        <label>🔁 Repeat
-          <select name="recurrence" data-recur-select>
-            {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly'),('custom','Custom…')] %}
-              <option value="{{ v }}">{{ lbl }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <div class="recur-custom-row hidden" data-recur-custom-wrap>
-          <span class="muted">Every</span>
-          <input type="number" name="recurrence_interval" min="1" max="99" value="1">
-          <select name="recurrence_unit" data-recur-unit>
-            <option value="day">day(s)</option>
-            <option value="week" selected>week(s)</option>
-            <option value="month">month(s)</option>
-          </select>
-        </div>
-        <div class="recur-weekdays-row hidden" data-recur-weekdays-wrap>
-          <span class="muted">Repeat on</span>
-          <div class="weekday-chips">
-            {% for idx, lbl in [(0,'Mo'),(1,'Tu'),(2,'We'),(3,'Th'),(4,'Fr'),(5,'Sa'),(6,'Su')] %}
-              <label class="chip">
-                <input type="checkbox" name="recurrence_weekdays[]" value="{{ idx }}">
-                <span>{{ lbl }}</span>
-              </label>
-            {% endfor %}
-          </div>
-        </div>
-        <label>🔔 Remind at
-          <input type="datetime-local" name="reminder_at">
-        </label>
         <label>Tags<input type="text" name="tags" data-ac-tags placeholder="tags, comma,separated"></label>
-        <div class="auto-start-row">
-          <div class="auto-start-info">
-            <span class="auto-start-label">▶️ Auto-start tracker</span>
-            <span class="auto-start-hint">Starts automatically at the scheduled date + time above</span>
-            <span class="auto-start-warn hidden">⚠️ That date/time is in the past — update it above, or this won't fire</span>
-          </div>
-          <label class="toggle">
-            <input type="hidden" name="auto_start" value="0">
-            <input type="checkbox" name="auto_start" value="1">
-            <span class="toggle-track"></span>
+        <label>📅 Due<input type="date" name="due_date"></label>
+        <label>🗓️ Scheduled<input type="date" name="scheduled_date"></label>
+      </div>
+
+      <details class="modal-more">
+        <summary>📝 Description &amp; definition of done</summary>
+        <div class="modal-more-body">
+          <label>Description (markdown)
+            <textarea name="notes" rows="4" placeholder="What is this task about?"></textarea>
+          </label>
+          <label>✓ Definition of done
+            <textarea name="definition_of_done" rows="3"
+                      placeholder="How will you know it's complete?"></textarea>
           </label>
         </div>
-      </div>
+      </details>
+
+      <details class="modal-more">
+        <summary>🗓️ Scheduling, repeat &amp; reminders</summary>
+        <div class="modal-more-body">
+          <div class="field-block">
+            <span class="field-label">Kind</span>
+            <div class="kind-picker">
+              <label class="kind-pill">
+                <input type="radio" name="kind" value="task" checked>
+                <span>📝 Task</span>
+              </label>
+              <label class="kind-pill">
+                <input type="radio" name="kind" value="meeting">
+                <span>📅 Meeting</span>
+              </label>
+            </div>
+          </div>
+          <div class="edit-grid">
+            <label>Estimate (min)
+              <input type="number" name="estimate_minutes" min="0" step="5">
+            </label>
+            <label>At (optional)
+              <input type="time" name="scheduled_time">
+            </label>
+            <label>🔔 Remind at
+              <input type="datetime-local" name="reminder_at">
+            </label>
+            <label>🔁 Repeat
+              <select name="recurrence" data-recur-select>
+                {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly'),('custom','Custom…')] %}
+                  <option value="{{ v }}">{{ lbl }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <div class="recur-custom-row hidden" data-recur-custom-wrap>
+              <span class="muted">Every</span>
+              <input type="number" name="recurrence_interval" min="1" max="99" value="1">
+              <select name="recurrence_unit" data-recur-unit>
+                <option value="day">day(s)</option>
+                <option value="week" selected>week(s)</option>
+                <option value="month">month(s)</option>
+              </select>
+            </div>
+            <div class="recur-weekdays-row hidden" data-recur-weekdays-wrap>
+              <span class="muted">Repeat on</span>
+              <div class="weekday-chips">
+                {% for idx, lbl in [(0,'Mo'),(1,'Tu'),(2,'We'),(3,'Th'),(4,'Fr'),(5,'Sa'),(6,'Su')] %}
+                  <label class="chip">
+                    <input type="checkbox" name="recurrence_weekdays[]" value="{{ idx }}">
+                    <span>{{ lbl }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+          <div class="auto-start-row">
+            <div class="auto-start-info">
+              <span class="auto-start-label">▶️ Auto-start tracker</span>
+              <span class="auto-start-hint">Starts automatically at the scheduled date + time above</span>
+              <span class="auto-start-warn hidden">⚠️ That date/time is in the past — update it above, or this won't fire</span>
+            </div>
+            <label class="toggle">
+              <input type="hidden" name="auto_start" value="0">
+              <input type="checkbox" name="auto_start" value="1">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        </div>
+      </details>
+
       <div class="modal-actions">
         <button class="btn-ghost" type="button"
                 onclick="document.getElementById('modal').innerHTML='';">Cancel</button>
