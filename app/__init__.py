@@ -92,6 +92,8 @@ def _ensure_columns() -> None:
             "kind": "VARCHAR(20) DEFAULT 'task'",
             "auto_start": "BOOLEAN DEFAULT 0",
             "scheduled_time": "TIME",
+            "recurrence_interval": "INTEGER DEFAULT 1",
+            "recurrence_weekdays": "VARCHAR(20) DEFAULT ''",
         },
         "project": {"archived": "BOOLEAN DEFAULT 0"},
         "attachment": {"token": "VARCHAR(32)"},

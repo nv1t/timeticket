@@ -280,6 +280,8 @@ def import_json():
             sort_order=t.get("sort_order", 0),
             archived=t.get("archived", False),
             recurrence=t.get("recurrence", ""),
+            recurrence_interval=t.get("recurrence_interval", 1),
+            recurrence_weekdays=t.get("recurrence_weekdays", ""),
             reminder_at=_parse_dt(t.get("reminder_at")),
             kind=t.get("kind", "task"),
             auto_start=t.get("auto_start", False),

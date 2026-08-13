@@ -1052,6 +1052,28 @@
     if (cb && !cb.checked) cb.checked = true;
   });
 
+  // ---- task/edit form: show "Every N <unit>" + weekday chips only for
+  // "Custom…" repeats (Daily/Weekly/Monthly stay plain single-unit presets).
+  function updateRecurFields(root) {
+    (root || document).querySelectorAll('select[name="recurrence"][data-recur-select]').forEach(function (sel) {
+      var form = sel.closest("form");
+      if (!form) return;
+      var customWrap = form.querySelector("[data-recur-custom-wrap]");
+      var weekdaysWrap = form.querySelector("[data-recur-weekdays-wrap]");
+      var unitSel = form.querySelector("[data-recur-unit]");
+      var isCustom = sel.value === "custom";
+      if (customWrap) customWrap.classList.toggle("hidden", !isCustom);
+      if (weekdaysWrap) {
+        weekdaysWrap.classList.toggle("hidden", !(isCustom && unitSel && unitSel.value === "week"));
+      }
+    });
+  }
+  document.body.addEventListener("change", function (e) {
+    if (e.target.matches && e.target.matches(
+      'select[name="recurrence"][data-recur-select], select[name="recurrence_unit"][data-recur-unit]'
+    )) updateRecurFields(e.target.closest("form") || document);
+  });
+
   // Flag when auto-start is on but the scheduled date/time has already
   // passed — the #2 way this silently "doesn't work" is a stale date left
   // over from an earlier edit (only the time got updated).
@@ -1119,6 +1141,7 @@
     initTagAutocomplete(evt.target || document);
     initSmartAutocomplete(evt.target || document);
     checkAutoStartPast(evt.target || document);
+    updateRecurFields(evt.target || document);
   });
 
   // Toast + timer resync on successful mutating requests.

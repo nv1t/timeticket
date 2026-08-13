@@ -24,6 +24,71 @@ def test_next_occurrence_never_in_past():
     assert _next_occurrence(today - timedelta(days=30), "daily") > today
 
 
+def test_next_occurrence_custom_interval():
+    base = date(2026, 8, 13)  # Thursday
+    assert _next_occurrence(base, "daily", 3) == date(2026, 8, 16)
+    assert _next_occurrence(base, "weekly", 2) == date(2026, 8, 27)
+    assert _next_occurrence(base, "monthly", 2) == date(2026, 10, 13)
+
+
+def test_next_occurrence_specific_weekdays():
+    thursday = date(2026, 8, 13)
+    # Mon/Wed/Fri -> next hit after Thursday is Friday
+    assert _next_occurrence(thursday, "weekly", 1, "0,2,4") == date(2026, 8, 14)
+    friday = date(2026, 8, 14)
+    # from Friday, next hit wraps to Monday
+    assert _next_occurrence(friday, "weekly", 1, "0,2,4") == date(2026, 8, 17)
+
+
+def test_plain_weekly_preset_ignores_stray_interval_and_weekdays(client, app):
+    """Daily/Weekly/Monthly presets are always interval=1, no specific days —
+    only "custom" picks those up, even if the fields are present in the POST."""
+    client.post(
+        "/tasks/",
+        data={
+            "title": "Plain weekly",
+            "recurrence": "weekly",
+            "recurrence_interval": "3",
+            "recurrence_weekdays[]": ["0", "2"],
+        },
+    )
+    with app.app_context():
+        t = Task.query.filter_by(title="Plain weekly").first()
+        assert t.recurrence == "weekly"
+        assert t.recurrence_interval == 1
+        assert t.recurrence_weekdays == ""
+
+
+def test_custom_recurrence_persists_and_spawns_next(client, app):
+    today = date.today().isoformat()
+    client.post(
+        "/tasks/",
+        data={
+            "title": "Standup",
+            "recurrence": "custom",
+            "recurrence_unit": "week",
+            "recurrence_interval": "1",
+            "recurrence_weekdays[]": ["0", "2", "4"],
+            "scheduled_date": today,
+        },
+    )
+    with app.app_context():
+        t = Task.query.filter_by(title="Standup").first()
+        assert t.recurrence == "weekly"
+        assert t.recurrence_interval == 1
+        assert t.recurrence_weekdays == "0,2,4"
+        tid = t.id
+
+    client.post(f"/tasks/{tid}/toggle")
+    with app.app_context():
+        clone = Task.query.filter_by(title="Standup", done=False).first()
+        assert clone is not None
+        assert clone.recurrence == "weekly"
+        assert clone.recurrence_interval == 1
+        assert clone.recurrence_weekdays == "0,2,4"
+        assert clone.scheduled_date.weekday() in {0, 2, 4}
+
+
 def test_completing_recurring_task_spawns_next(client, app):
     client.post("/tasks/", data={"quick": "1", "title": "Water plants every day today"})
     with app.app_context():

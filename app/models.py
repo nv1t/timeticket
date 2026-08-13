@@ -60,6 +60,10 @@ class Task(db.Model):
     sort_order = db.Column(db.Integer, default=0)
     archived = db.Column(db.Boolean, default=False, index=True)
     recurrence = db.Column(db.String(20), default="")  # "" | daily | weekly | monthly
+    recurrence_interval = db.Column(db.Integer, default=1)  # every N days/weeks/months
+    # Weekly only: comma-separated weekday indices (0=Mon..6=Sun) to repeat on,
+    # e.g. "0,2,4" for Mon/Wed/Fri. Empty -> same weekday as scheduled_date.
+    recurrence_weekdays = db.Column(db.String(20), default="")
     reminder_at = db.Column(db.DateTime)  # optional reminder time (notification only)
     kind = db.Column(db.String(20), default="task")  # task | meeting
     # When set (with scheduled_date + scheduled_time both present), the tracker
@@ -102,6 +106,25 @@ class Task(db.Model):
     def has_running_timer(self) -> bool:
         return any(e.end_at is None for e in self.time_entries)
 
+    _WEEKDAY_ABBR = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    @property
+    def recurrence_label(self) -> str:
+        """Human-readable recurrence, e.g. 'every 2 weeks on Mon, Wed'."""
+        if not self.recurrence:
+            return ""
+        n = self.recurrence_interval or 1
+        unit = {"daily": "day", "weekly": "week", "monthly": "month"}.get(self.recurrence, self.recurrence)
+        label = f"every {unit}" if n == 1 else f"every {n} {unit}s"
+        if self.recurrence == "weekly" and self.recurrence_weekdays:
+            days = [
+                self._WEEKDAY_ABBR[int(i)]
+                for i in self.recurrence_weekdays.split(",") if i.strip().isdigit()
+            ]
+            if days:
+                label += " on " + ", ".join(days)
+        return label
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,
@@ -117,6 +140,8 @@ class Task(db.Model):
             "sort_order": self.sort_order,
             "archived": self.archived,
             "recurrence": self.recurrence,
+            "recurrence_interval": self.recurrence_interval,
+            "recurrence_weekdays": self.recurrence_weekdays,
             "reminder_at": self.reminder_at.isoformat() if self.reminder_at else None,
             "kind": self.kind,
             "auto_start": self.auto_start,

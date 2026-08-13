@@ -15,7 +15,7 @@
               data-rename="{{ url_for('tasks.rename', task_id=task.id) }}"
               title="Click to open · double-click to rename">{{ task.title }}</span>
         {% if task.notes or task.definition_of_done %}<span class="has-notes" title="Has details">📝</span>{% endif %}
-        {% if task.recurrence %}<span class="has-notes" title="Repeats {{ task.recurrence }}">🔁</span>{% endif %}
+        {% if task.recurrence %}<span class="has-notes" title="Repeats {{ task.recurrence_label }}">🔁</span>{% endif %}
         {% if task.kind == 'meeting' %}<span class="has-notes" title="Meeting">📅</span>{% endif %}
         {% if task.reminder_at %}<span class="has-notes" title="Reminder {{ task.reminder_at | localtime('%b %-d %H:%M') }}">🔔</span>{% endif %}
         {% if task.auto_start and task.scheduled_time %}<span class="has-notes" title="Auto-starts tracker at {{ task.scheduled_time.strftime('%H:%M') }}">▶️</span>{% endif %}

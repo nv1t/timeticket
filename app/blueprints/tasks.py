@@ -45,18 +45,63 @@ def _add_months(d: date, n: int) -> date:
     return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
 
 
-def _next_occurrence(base: date, recurrence: str) -> date | None:
-    """Next date for a recurring task, never in the past."""
+def _parse_weekdays(raw: str | None) -> set[int]:
+    """'0,2,4' -> {0, 2, 4} (0=Mon..6=Sun), ignoring anything malformed."""
+    out = set()
+    for part in (raw or "").split(","):
+        part = part.strip()
+        if part.isdigit() and 0 <= int(part) <= 6:
+            out.add(int(part))
+    return out
+
+
+_RECUR_UNIT_TO_RECURRENCE = {"day": "daily", "week": "weekly", "month": "monthly"}
+
+
+def _parse_recurrence_form(recurrence: str, form) -> tuple[str, int, str]:
+    """Given the resolved Repeat value, read interval/weekdays from the form.
+
+    Plain daily/weekly/monthly presets are always interval=1 with no specific
+    weekdays; "custom" maps its unit select to the underlying daily/weekly/
+    monthly value and picks up interval + weekdays.
+    """
+    if recurrence != "custom":
+        return recurrence, 1, ""
+
+    recurrence = _RECUR_UNIT_TO_RECURRENCE.get(form.get("recurrence_unit") or "week", "weekly")
+    interval_raw = form.get("recurrence_interval")
+    interval = max(1, int(interval_raw)) if interval_raw else 1
+    weekdays = ",".join(form.getlist("recurrence_weekdays[]")) if recurrence == "weekly" else ""
+    return recurrence, interval, weekdays
+
+
+def _next_occurrence(
+    base: date, recurrence: str, interval: int = 1, weekdays: str | None = None
+) -> date | None:
+    """Next date for a recurring task, never in the past.
+
+    ``interval`` repeats every N days/weeks/months. For weekly recurrence,
+    ``weekdays`` (e.g. "0,2,4" for Mon/Wed/Fri) overrides the interval with
+    "next matching weekday" — combining a multi-day-of-week schedule with a
+    multi-week interval isn't supported, matching most todo apps' UX.
+    """
     today = date.today()
     base = base or today
+    interval = max(1, interval or 1)
+    weekday_set = _parse_weekdays(weekdays) if recurrence == "weekly" else set()
 
     def step(d):
         if recurrence == "daily":
-            return d + timedelta(days=1)
+            return d + timedelta(days=interval)
         if recurrence == "weekly":
-            return d + timedelta(weeks=1)
+            if weekday_set:
+                for offset in range(1, 8):
+                    cand = d + timedelta(days=offset)
+                    if cand.weekday() in weekday_set:
+                        return cand
+            return d + timedelta(weeks=interval)
         if recurrence == "monthly":
-            return _add_months(d, 1)
+            return _add_months(d, interval)
         return None
 
     nxt = step(base)
@@ -276,6 +321,9 @@ def create():
         project_id = _get_or_create_project(parsed.project).id
 
     recurrence = field("recurrence") or (parsed.recurrence if parsed else "") or ""
+    recurrence, recurrence_interval, recurrence_weekdays = _parse_recurrence_form(
+        recurrence, request.form
+    )
     task = Task(
         title=title,
         notes=request.form.get("notes", ""),
@@ -286,6 +334,8 @@ def create():
         scheduled_time=scheduled_time,
         estimate_minutes=estimate,
         recurrence=recurrence,
+        recurrence_interval=recurrence_interval,
+        recurrence_weekdays=recurrence_weekdays,
         reminder_at=_parse_dt_local(field("reminder_at")),
         kind=field("kind") or "task",
         auto_start="1" in request.form.getlist("auto_start"),
@@ -351,7 +401,12 @@ def update(task_id: int):
     elif request.form.get("project_id"):
         task.project_id = int(request.form["project_id"])
     if "recurrence" in request.form:
-        task.recurrence = request.form.get("recurrence", "")
+        recurrence, interval, weekdays = _parse_recurrence_form(
+            request.form.get("recurrence", ""), request.form
+        )
+        task.recurrence = recurrence
+        task.recurrence_interval = interval
+        task.recurrence_weekdays = weekdays
     if "reminder_at" in request.form:
         task.reminder_at = _parse_dt_local(request.form.get("reminder_at"))
     if "kind" in request.form:
@@ -504,7 +559,15 @@ def _mark_done(task: Task):
             estimate_minutes=task.estimate_minutes,
             project_id=task.project_id,
             recurrence=task.recurrence,
-            scheduled_date=_next_occurrence(task.scheduled_date, task.recurrence),
+            recurrence_interval=task.recurrence_interval,
+            recurrence_weekdays=task.recurrence_weekdays,
+            scheduled_date=_next_occurrence(
+                task.scheduled_date, task.recurrence,
+                task.recurrence_interval, task.recurrence_weekdays,
+            ),
+            scheduled_time=task.scheduled_time,
+            kind=task.kind,
+            auto_start=task.auto_start,
         )
         clone.tags = list(task.tags)
         task.recurrence = ""  # the completed instance is no longer recurring

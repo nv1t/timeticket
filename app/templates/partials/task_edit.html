@@ -42,13 +42,41 @@
     <label>At (optional)
       <input type="time" name="scheduled_time" value="{{ task.scheduled_time.strftime('%H:%M') if task.scheduled_time else '' }}">
     </label>
+    {% set is_custom = task.recurrence and ((task.recurrence_interval or 1) > 1 or task.recurrence_weekdays) %}
+    {% set unit = {'daily': 'day', 'weekly': 'week', 'monthly': 'month'}.get(task.recurrence, 'week') %}
     <label>🔁 Repeat
-      <select name="recurrence">
-        {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly')] %}
-          <option value="{{ v }}" {{ 'selected' if (task.recurrence or '') == v }}>{{ lbl }}</option>
+      <select name="recurrence" data-recur-select>
+        {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly'),('custom','Custom…')] %}
+          <option value="{{ v }}"
+            {{ 'selected' if (is_custom and v == 'custom') or (not is_custom and (task.recurrence or '') == v) }}>
+            {{ lbl }}
+          </option>
         {% endfor %}
       </select>
     </label>
+    <div class="recur-custom-row {{ '' if is_custom else 'hidden' }}" data-recur-custom-wrap>
+      <span class="muted">Every</span>
+      <input type="number" name="recurrence_interval" min="1" max="99"
+             value="{{ task.recurrence_interval or 1 }}">
+      <select name="recurrence_unit" data-recur-unit>
+        {% for v, lbl in [('day','day(s)'),('week','week(s)'),('month','month(s)')] %}
+          <option value="{{ v }}" {{ 'selected' if unit == v }}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="recur-weekdays-row {{ '' if (is_custom and unit == 'week') else 'hidden' }}" data-recur-weekdays-wrap>
+      <span class="muted">Repeat on</span>
+      <div class="weekday-chips">
+        {% set wd_selected = (task.recurrence_weekdays or '').split(',') %}
+        {% for idx, lbl in [(0,'Mo'),(1,'Tu'),(2,'We'),(3,'Th'),(4,'Fr'),(5,'Sa'),(6,'Su')] %}
+          <label class="chip">
+            <input type="checkbox" name="recurrence_weekdays[]" value="{{ idx }}"
+                   {{ 'checked' if idx|string in wd_selected }}>
+            <span>{{ lbl }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
     <label>🔔 Remind at
       <input type="datetime-local" name="reminder_at"
              value="{{ task.reminder_at | localtime('%Y-%m-%dT%H:%M') if task.reminder_at else '' }}">

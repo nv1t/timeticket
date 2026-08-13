@@ -286,6 +286,24 @@ button.icon-btn:hover, .icon-btn:hover { background: var(--surface-2); }
 .auto-start-hint { color: var(--muted); font-size: .75rem; }
 .auto-start-warn { color: var(--warn); font-size: .75rem; font-weight: 500; }
 
+.recur-custom-row, .recur-weekdays-row {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; gap: .6rem; font-size: .82rem; color: var(--muted);
+}
+.recur-custom-row input[type="number"] { width: 4.5rem; }
+.recur-custom-row select { width: auto; }
+.weekday-chips { display: flex; gap: .3rem; }
+.chip { position: relative; cursor: pointer; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip span {
+  display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem;
+  border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--muted); font-size: .75rem; font-weight: 600;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.chip input:checked + span { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+.chip input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+
 /* segmented period control */
 .period-tabs { display: inline-flex; gap: 2px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px; }
 .tab { padding: .3rem .85rem; border-radius: 999px; color: var(--muted); font-size: .85rem; font-weight: 500; border: none; background: none; }

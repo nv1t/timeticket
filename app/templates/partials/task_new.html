@@ -57,12 +57,32 @@
           <input type="time" name="scheduled_time">
         </label>
         <label>🔁 Repeat
-          <select name="recurrence">
-            {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly')] %}
+          <select name="recurrence" data-recur-select>
+            {% for v, lbl in [('','Never'),('daily','Daily'),('weekly','Weekly'),('monthly','Monthly'),('custom','Custom…')] %}
               <option value="{{ v }}">{{ lbl }}</option>
             {% endfor %}
           </select>
         </label>
+        <div class="recur-custom-row hidden" data-recur-custom-wrap>
+          <span class="muted">Every</span>
+          <input type="number" name="recurrence_interval" min="1" max="99" value="1">
+          <select name="recurrence_unit" data-recur-unit>
+            <option value="day">day(s)</option>
+            <option value="week" selected>week(s)</option>
+            <option value="month">month(s)</option>
+          </select>
+        </div>
+        <div class="recur-weekdays-row hidden" data-recur-weekdays-wrap>
+          <span class="muted">Repeat on</span>
+          <div class="weekday-chips">
+            {% for idx, lbl in [(0,'Mo'),(1,'Tu'),(2,'We'),(3,'Th'),(4,'Fr'),(5,'Sa'),(6,'Su')] %}
+              <label class="chip">
+                <input type="checkbox" name="recurrence_weekdays[]" value="{{ idx }}">
+                <span>{{ lbl }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
         <label>🔔 Remind at
           <input type="datetime-local" name="reminder_at">
         </label>
