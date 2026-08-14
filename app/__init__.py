@@ -44,6 +44,17 @@ def create_app(config_object: type[Config] = Config) -> Flask:
         with app.app_context():
             _init_db()
 
+    # Auto-start scheduled tasks server-side, independent of any browser tab
+    # (background tabs get their JS timers throttled/suspended). Skip in tests
+    # (would leak a thread per app fixture) and in the Werkzeug reloader's
+    # non-serving parent/monitor process.
+    if not app.config.get("TESTING") and (
+        not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true"
+    ):
+        from . import scheduler
+
+        scheduler.start(app)
+
     @app.get("/healthz")
     def healthz():
         return jsonify(status="ok")
@@ -94,6 +105,7 @@ def _ensure_columns() -> None:
             "scheduled_time": "TIME",
             "recurrence_interval": "INTEGER DEFAULT 1",
             "recurrence_weekdays": "VARCHAR(20) DEFAULT ''",
+            "last_auto_start_at": "DATETIME",
         },
         "project": {"archived": "BOOLEAN DEFAULT 0", "category_id": "INTEGER"},
         "attachment": {"token": "VARCHAR(32)"},

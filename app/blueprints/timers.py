@@ -41,25 +41,31 @@ def _parse_dt_local(val: str | None):
         return None
 
 
+def start_task_timer(task: Task, plan: bool = False) -> None:
+    """Start (or resume) the tracker for a task — shared by the manual
+    /timers/start route and the background auto-start scheduler."""
+    if plan:
+        task.scheduled_date = date.today()
+    # Enforce a single active timer: stop any other running entry first.
+    running = _running_entry()
+    if running and running.task_id != task.id:
+        running.end_at = utcnow()
+    if not (running and running.task_id == task.id):
+        db.session.add(TimeEntry(task_id=task.id, source="timer"))
+    # Working a task also runs a Pomodoro work session (unless disabled).
+    if _link_pomodoro():
+        ensure_work_session(task.id)
+    # ...and means you're at work: auto clock-in if you forgot.
+    ensure_clocked_in()
+    db.session.commit()
+
+
 @bp.post("/start/<int:task_id>")
 def start(task_id: int):
     task = db.session.get(Task, task_id) or abort(404)
     # Starting from the "what are you working on?" picker also plans the task
     # for today, so it shows up in the Today section.
-    if request.args.get("plan"):
-        task.scheduled_date = date.today()
-    # Enforce a single active timer: stop any other running entry first.
-    running = _running_entry()
-    if running and running.task_id != task_id:
-        running.end_at = utcnow()
-    if not (running and running.task_id == task_id):
-        db.session.add(TimeEntry(task_id=task.id, source="timer"))
-    # Working a task also runs a Pomodoro work session (unless disabled).
-    if _link_pomodoro():
-        ensure_work_session(task_id)
-    # ...and means you're at work: auto clock-in if you forgot.
-    ensure_clocked_in()
-    db.session.commit()
+    start_task_timer(task, plan=bool(request.args.get("plan")))
     if request.args.get("view") == "planner":
         body = render_planner()
     else:

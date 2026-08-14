@@ -105,6 +105,10 @@ class Task(db.Model):
     # auto-starts at that moment instead of waiting to be started by hand.
     # Meetings also auto-stop after estimate_minutes.
     auto_start = db.Column(db.Boolean, default=False)
+    # The scheduled instant (naive UTC) the background scheduler last fired
+    # auto-start for — prevents re-firing on every poll tick and, combined
+    # with an atomic claim UPDATE, de-dupes across multiple worker processes.
+    last_auto_start_at = db.Column(db.DateTime)
 
     project_id = db.Column(db.Integer, db.ForeignKey("project.id"))
 
