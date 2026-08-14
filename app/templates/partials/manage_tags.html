@@ -22,8 +22,8 @@
   <form class="catalog-add"
         hx-post="{{ url_for('manage.create_tag') }}"
         hx-target="#tags-section" hx-swap="outerHTML"
-        hx-on::after-request="this.reset(); this.querySelector('input[name=color]').value='#64748b';">
-    <input type="color" name="color" value="#64748b" title="Color">
+        hx-on::after-request="this.reset();">
+    <input type="color" name="color" value="{{ new_tag_color }}" title="Color">
     <input type="text" name="name" placeholder="New tag…" required>
     <button class="primary" type="submit">Add</button>
   </form>

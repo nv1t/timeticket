@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from flask import Blueprint, abort, make_response, render_template, request, url_for
 
+from ..colors import random_color
 from ..extensions import db
-from ..models import Project, ProjectTemplate, Tag
+from ..models import Category, Project, ProjectTemplate, Tag
 from ..projecttemplate import parse_project_template
 
 bp = Blueprint("manage", __name__, url_prefix="/manage")
@@ -25,16 +26,35 @@ def _projects():
     return Project.query.filter_by(archived=False).order_by(Project.name).all()
 
 
+def _categories():
+    return Category.query.order_by(Category.name).all()
+
+
 def _tags():
     return Tag.query.order_by(Tag.name).all()
 
 
 def _projects_section():
-    return render_template("partials/manage_projects.html", projects=_projects())
+    return render_template(
+        "partials/manage_projects.html",
+        projects=_projects(),
+        categories=_categories(),
+        new_project_color=random_color(),
+    )
+
+
+def _categories_section():
+    return render_template(
+        "partials/manage_categories.html",
+        categories=_categories(),
+        new_category_color=random_color(),
+    )
 
 
 def _tags_section():
-    return render_template("partials/manage_tags.html", tags=_tags())
+    return render_template(
+        "partials/manage_tags.html", tags=_tags(), new_tag_color=random_color()
+    )
 
 
 def _templates():
@@ -62,10 +82,14 @@ def index():
     return render_template(
         "manage.html",
         projects=_projects(),
+        categories=_categories(),
         tags=_tags(),
         templates=_templates(),
         archived_projects=Project.query.filter_by(archived=True).order_by(Project.name).all(),
         archived_tasks=Task.query.filter_by(archived=True).order_by(Task.id.desc()).all(),
+        new_project_color=random_color(),
+        new_category_color=random_color(),
+        new_tag_color=random_color(),
     )
 
 
@@ -88,11 +112,24 @@ def archived_fragment():
     return _archived_section()
 
 
+def _category_id_or_none(raw: str | None) -> int | None:
+    return int(raw) if raw and raw.isdigit() else None
+
+
 @bp.post("/projects")
 def create_project():
     name = (request.form.get("name") or "").strip()
     if name and not Project.query.filter(db.func.lower(Project.name) == name.lower()).first():
-        db.session.add(Project(name=name, color=request.form.get("color") or "#4f46e5"))
+        db.session.add(
+            Project(
+                name=name,
+                # A custom color is only saved when the checkbox is checked
+                # (and so the disabled <input type=color> was submitted) —
+                # otherwise the project inherits its category's color.
+                color=request.form.get("color") if request.form.get("custom_color") else None,
+                category_id=_category_id_or_none(request.form.get("category_id")),
+            )
+        )
         db.session.commit()
     return _catalog_changed()
 
@@ -103,8 +140,12 @@ def update_project(project_id: int):
     name = (request.form.get("name") or "").strip()
     if name:
         proj.name = name
-    if request.form.get("color"):
-        proj.color = request.form["color"]
+    # The edit row always submits both color-related fields together (the
+    # disabled <input type=color> is simply omitted when "custom color"
+    # isn't checked), so this is unconditional — an absent "custom_color"
+    # means "clear the override", not "leave it untouched".
+    proj.color = request.form.get("color") if request.form.get("custom_color") else None
+    proj.category_id = _category_id_or_none(request.form.get("category_id"))
     db.session.commit()
     return _catalog_changed()
 
@@ -140,13 +181,53 @@ def unarchive_task(task_id: int):
     return _catalog_changed()
 
 
+# ----------------------------------------------------------------- categories
+
+@bp.get("/categories")
+def categories_fragment():
+    return _categories_section()
+
+
+@bp.post("/categories")
+def create_category():
+    name = (request.form.get("name") or "").strip()
+    if name and not Category.query.filter(db.func.lower(Category.name) == name.lower()).first():
+        db.session.add(Category(name=name, color=request.form.get("color") or random_color()))
+        db.session.commit()
+    return _catalog_changed()
+
+
+@bp.post("/categories/<int:category_id>")
+def update_category(category_id: int):
+    cat = db.session.get(Category, category_id) or abort(404)
+    name = (request.form.get("name") or "").strip()
+    if name:
+        cat.name = name
+    if request.form.get("color"):
+        cat.color = request.form["color"]
+    db.session.commit()
+    return _catalog_changed()
+
+
+@bp.post("/categories/<int:category_id>/delete")
+def delete_category(category_id: int):
+    """Deleting a category un-categorizes its projects rather than touching
+    them — a category is just a label, never something projects depend on."""
+    cat = db.session.get(Category, category_id) or abort(404)
+    for proj in Project.query.filter_by(category_id=cat.id):
+        proj.category_id = None
+    db.session.delete(cat)
+    db.session.commit()
+    return _catalog_changed()
+
+
 # ---------------------------------------------------------------------- tags
 
 @bp.post("/tags")
 def create_tag():
     name = (request.form.get("name") or "").strip()
     if name and not Tag.query.filter(db.func.lower(Tag.name) == name.lower()).first():
-        db.session.add(Tag(name=name, color=request.form.get("color") or "#64748b"))
+        db.session.add(Tag(name=name, color=request.form.get("color") or random_color()))
         db.session.commit()
     return _tags_section()
 

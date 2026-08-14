@@ -95,9 +95,13 @@ def _ensure_columns() -> None:
             "recurrence_interval": "INTEGER DEFAULT 1",
             "recurrence_weekdays": "VARCHAR(20) DEFAULT ''",
         },
-        "project": {"archived": "BOOLEAN DEFAULT 0"},
+        "project": {"archived": "BOOLEAN DEFAULT 0", "category_id": "INTEGER"},
         "attachment": {"token": "VARCHAR(32)"},
     }
+    project_had_string_category = False
+    if inspector.has_table("project"):
+        project_cols = {c["name"] for c in inspector.get_columns("project")}
+        project_had_string_category = "category" in project_cols and "category_id" not in project_cols
     with db.engine.begin() as conn:
         for table, cols in additions.items():
             if not inspector.has_table(table):
@@ -112,6 +116,31 @@ def _ensure_columns() -> None:
                 "CREATE UNIQUE INDEX IF NOT EXISTS ix_attachment_token "
                 "ON attachment(token)"
             )
+        # One-time upgrade from the old free-text project.category string to
+        # a proper Category row (with its own color) + project.category_id.
+        # The old column is left in place (unused) rather than dropped —
+        # SQLite DROP COLUMN needs a table rebuild this lightweight path
+        # doesn't do; `flask db upgrade` handles that properly instead.
+        if project_had_string_category:
+            names = conn.exec_driver_sql(
+                "SELECT DISTINCT category FROM project WHERE category IS NOT NULL AND category != ''"
+            ).fetchall()
+            for (name,) in names:
+                row = conn.exec_driver_sql(
+                    "SELECT id FROM category WHERE name = ?", (name,)
+                ).fetchone()
+                if row:
+                    cat_id = row[0]
+                else:
+                    conn.exec_driver_sql(
+                        "INSERT INTO category (name, color) VALUES (?, '#4f46e5')", (name,)
+                    )
+                    cat_id = conn.exec_driver_sql(
+                        "SELECT id FROM category WHERE name = ?", (name,)
+                    ).fetchone()[0]
+                conn.exec_driver_sql(
+                    "UPDATE project SET category_id = ? WHERE category = ?", (cat_id, name)
+                )
 
 
 def _enable_wal() -> None:

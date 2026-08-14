@@ -1,0 +1,29 @@
+<div id="categories-section"
+     hx-get="{{ url_for('manage.categories_fragment') }}"
+     hx-trigger="catalog-changed from:body" hx-swap="outerHTML">
+  <ul class="catalog">
+    {% for c in categories %}
+    <li class="catalog-row">
+      <form class="catalog-edit"
+            hx-post="{{ url_for('manage.update_category', category_id=c.id) }}" hx-swap="none">
+        <input type="color" name="color" value="{{ c.color }}" title="Color">
+        <input type="text" name="name" value="{{ c.name }}" aria-label="Category name">
+        <span class="muted catalog-count">{{ c.projects | rejectattr('archived') | list | length }}</span>
+        <button class="link" type="submit" title="Save">💾</button>
+      </form>
+      <button class="link danger-text" title="Delete"
+              hx-post="{{ url_for('manage.delete_category', category_id=c.id) }}" hx-swap="none"
+              hx-confirm="Delete category “{{ c.name }}”? Its projects keep their own color and just lose the grouping.">🗑</button>
+    </li>
+    {% else %}
+    <li class="muted empty-hint">No categories yet.</li>
+    {% endfor %}
+  </ul>
+  <form class="catalog-add"
+        hx-post="{{ url_for('manage.create_category') }}" hx-swap="none"
+        hx-on::after-request="this.reset();">
+    <input type="color" name="color" value="{{ new_category_color }}" title="Color">
+    <input type="text" name="name" placeholder="New category…" required>
+    <button class="primary" type="submit">Add</button>
+  </form>
+</div>

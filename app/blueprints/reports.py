@@ -26,6 +26,8 @@ NO_PROJECT = "No project"
 NO_PROJECT_COLOR = "#94a3b8"
 NO_TAG = "Untagged"
 NO_TAG_COLOR = "#94a3b8"
+NO_CATEGORY = "Uncategorized"
+NO_CATEGORY_COLOR = "#94a3b8"
 
 
 def _shift_month(d: date, months: int) -> date:
@@ -108,6 +110,8 @@ def _gather(
     by_project: dict[str, int] = defaultdict(int)
     by_day_secs: dict[date, int] = defaultdict(int)
     project_color: dict[str, str] = {NO_PROJECT: NO_PROJECT_COLOR}
+    by_category: dict[str, int] = defaultdict(int)
+    category_color: dict[str, str] = {NO_CATEGORY: NO_CATEGORY_COLOR}
     by_tag: dict[str, int] = defaultdict(int)
     tag_color: dict[str, str] = {NO_TAG: NO_TAG_COLOR}
     by_task: dict[int, dict] = {}
@@ -117,10 +121,17 @@ def _gather(
         task = e.task
         if task and task.project:
             name = task.project.name
-            project_color[name] = task.project.color or NO_PROJECT_COLOR
+            project_color[name] = task.project.effective_color
+            if task.project.category:
+                category = task.project.category.name
+                category_color[category] = task.project.category.color or NO_CATEGORY_COLOR
+            else:
+                category = NO_CATEGORY
         else:
             name = NO_PROJECT
+            category = NO_CATEGORY
         by_project[name] += secs
+        by_category[category] += secs
         by_day_secs[to_local(e.start_at).date()] += secs
 
         # Time by tag: an entry's seconds count toward each of its task's tags,
@@ -141,7 +152,7 @@ def _gather(
                 {
                     "title": task.title,
                     "project": task.project.name if task.project else None,
-                    "color": (task.project.color if task.project else NO_PROJECT_COLOR),
+                    "color": (task.project.effective_color if task.project else NO_PROJECT_COLOR),
                     "secs": 0,
                 },
             )
@@ -193,6 +204,21 @@ def _gather(
                 "name": name,
                 "secs": secs,
                 "color": tag_color.get(name, NO_TAG_COLOR),
+                "pct": (secs / total * 100) if total else 0,
+            }
+        )
+
+    # Category rows (a partition, like project — every tracked minute has
+    # exactly one category or falls into "Uncategorized").
+    category_rows = []
+    for name, secs in sorted(by_category.items(), key=lambda kv: kv[1], reverse=True):
+        if secs == 0:
+            continue
+        category_rows.append(
+            {
+                "name": name,
+                "secs": secs,
+                "color": category_color.get(name, NO_CATEGORY_COLOR),
                 "pct": (secs / total * 100) if total else 0,
             }
         )
@@ -318,7 +344,7 @@ def _gather(
                     "secs": e.duration_seconds,
                     "title": task.title if task else "Focus (no task)",
                     "project": project.name if project else None,
-                    "color": project.color if project else NO_PROJECT_COLOR,
+                    "color": project.effective_color if project else NO_PROJECT_COLOR,
                     "source": e.source,
                 }
             )
@@ -338,6 +364,7 @@ def _gather(
         "total": total,
         "project_rows": project_rows,
         "donut_css": donut_css,
+        "category_rows": category_rows,
         "tag_rows": tag_rows,
         "top_tasks": top_tasks,
         "day_series": day_series,

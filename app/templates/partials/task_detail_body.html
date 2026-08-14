@@ -16,7 +16,7 @@
 <div class="detail-meta">
   <span class="badge tag status {{ 'is-done' if task.done }}">{{ 'Done' if task.done else 'Open' }}</span>
   {% if task.priority %}<span class="badge prio">P{{ task.priority }}</span>{% endif %}
-  {% if task.project %}<span class="badge" style="background:{{ task.project.color }}">{{ task.project.name }}</span>{% endif %}
+  {% if task.project %}<span class="badge" style="background:{{ task.project.effective_color }}">{{ task.project.name }}</span>{% endif %}
   {% for tag in task.tags %}<span class="badge tag" style="border-color:{{ tag.color }}">{{ tag.name }}</span>{% endfor %}
   {% if task.scheduled_date %}<span class="badge tag">☀ {{ task.scheduled_date.isoformat() }}</span>{% endif %}
   {% if task.due_date %}<span class="badge tag">📅 {{ task.due_date.isoformat() }}</span>{% endif %}

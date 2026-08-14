@@ -23,7 +23,7 @@
         {% if task.project %}<span class="badge proj badge-link"
               title="Filter by {{ task.project.name }}"
               hx-get="{{ url_for('tasks.search', project_id=task.project.id) }}"
-              hx-target="#planner" hx-swap="innerHTML"><span class="pdot" style="background:{{ task.project.color }}"></span>{{ task.project.name }}</span>{% endif %}
+              hx-target="#planner" hx-swap="innerHTML"><span class="pdot" style="background:{{ task.project.effective_color }}"></span>{{ task.project.name }}</span>{% endif %}
         {% for tag in task.tags %}<span class="badge tag badge-link"
               title="Filter by {{ tag.name }}"
               hx-get="{{ url_for('tasks.search', tag_id=tag.id) }}"

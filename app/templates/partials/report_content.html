@@ -292,6 +292,22 @@
     </div>
 
     <div class="card">
+      <h3>Time by category</h3>
+      {% if category_rows %}
+      <div class="project-bars">
+        {% for r in category_rows %}
+        <div class="bar-row">
+          <span class="legend-dot" style="background: {{ r.color }}"></span>
+          <span class="bar-label" title="{{ r.name }}">{{ r.name }}</span>
+          <span class="bar"><span style="width: {{ r.pct | round(1) }}%; background: {{ r.color }}"></span></span>
+          <span class="bar-val">{{ r.secs | fmt_duration }} · {{ r.pct | round(0) | int }}%</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="muted empty-hint">No categorized time in this range.</p>{% endif %}
+    </div>
+
+    <div class="card">
       <h3>Time by tag</h3>
       {% if tag_rows %}
       <p class="muted empty-hint" style="margin-top:-.4rem">A task's time counts toward each of its tags, so these can overlap.</p>

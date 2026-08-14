@@ -10,7 +10,7 @@
   <ul class="catalog">
     {% for p in archived_projects %}
     <li class="catalog-row">
-      <span class="legend-dot" style="background: {{ p.color }}"></span>
+      <span class="legend-dot" style="background: {{ p.effective_color }}"></span>
       <span class="tmpl-name">{{ p.name }}</span>
       {% set n = p.tasks | length %}
       <span class="muted catalog-count">{{ n }} task{{ '' if n == 1 else 's' }}</span>
@@ -27,7 +27,7 @@
     {% for t in archived_tasks %}
     <li class="catalog-row">
       <span class="tmpl-name">{{ t.title }}</span>
-      {% if t.project %}<span class="badge" style="background:{{ t.project.color }}">{{ t.project.name }}</span>{% endif %}
+      {% if t.project %}<span class="badge" style="background:{{ t.project.effective_color }}">{{ t.project.name }}</span>{% endif %}
       <button class="link" title="Restore task"
               hx-post="{{ url_for('manage.unarchive_task', task_id=t.id) }}" hx-swap="none">↩ Restore</button>
     </li>

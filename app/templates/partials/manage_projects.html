@@ -6,8 +6,20 @@
     <li class="catalog-row">
       <form class="catalog-edit"
             hx-post="{{ url_for('manage.update_project', project_id=p.id) }}" hx-swap="none">
-        <input type="color" name="color" value="{{ p.color }}" title="Color">
+        <label class="catalog-color-toggle" title="Use a custom color instead of the category's">
+          <input type="checkbox" name="custom_color" value="1" class="catalog-color-check"
+                 {{ 'checked' if p.color }}>
+        </label>
+        <input type="color" name="color" value="{{ p.effective_color }}" title="Color"
+               {{ 'disabled' if not p.color }}>
         <input type="text" name="name" value="{{ p.name }}" aria-label="Project name">
+        <select name="category_id" class="catalog-cat" aria-label="Category"
+                title="Group this project for reporting, e.g. Kunden / Intern / Vertrieb">
+          <option value="">No category</option>
+          {% for c in categories %}
+            <option value="{{ c.id }}" {{ 'selected' if p.category_id == c.id }}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
         <span class="muted catalog-count">{{ p.tasks | rejectattr('archived') | list | length }}</span>
         <button class="link" type="submit" title="Save">💾</button>
       </form>
@@ -21,9 +33,16 @@
   </ul>
   <form class="catalog-add"
         hx-post="{{ url_for('manage.create_project') }}" hx-swap="none"
-        hx-on::after-request="this.reset(); this.querySelector('input[name=color]').value='#4f46e5';">
-    <input type="color" name="color" value="#4f46e5" title="Color">
+        hx-on::after-request="this.reset(); this.querySelector('input[name=color]').disabled=true;">
+    <label class="catalog-color-toggle" title="Use a custom color instead of the category's">
+      <input type="checkbox" name="custom_color" value="1" class="catalog-color-check">
+    </label>
+    <input type="color" name="color" value="{{ new_project_color }}" title="Color" disabled>
     <input type="text" name="name" placeholder="New project…" required>
+    <select name="category_id" class="catalog-cat" aria-label="Category">
+      <option value="">No category</option>
+      {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+    </select>
     <button class="primary" type="submit">Add</button>
   </form>
 </div>

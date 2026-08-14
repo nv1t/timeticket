@@ -990,6 +990,15 @@
     input.addEventListener("blur", function () { commit(false); });
   }
 
+  // ---- manage: a project's color input is only live once "custom color" -
+  // is checked; unchecked (and so not submitted) means "inherit the
+  // category's color".
+  document.body.addEventListener("change", function (e) {
+    if (!e.target.matches || !e.target.matches(".catalog-color-check")) return;
+    var color = e.target.closest("form").querySelector('input[name="color"]');
+    if (color) color.disabled = !e.target.checked;
+  });
+
   // ---- bulk select (Ctrl/Cmd-click) ------------------------------------
   var selectedIds = new Set();
   function refreshBulkBar() {

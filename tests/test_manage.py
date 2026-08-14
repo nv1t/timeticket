@@ -1,6 +1,6 @@
 """Manage page: projects & tags CRUD, plus project-name autocomplete resolution."""
 from app.extensions import db
-from app.models import Project, Tag, Task
+from app.models import Category, Project, Tag, Task
 
 
 def test_manage_page_lists_projects_and_tags(client, app):
@@ -14,16 +14,122 @@ def test_manage_page_lists_projects_and_tags(client, app):
 
 
 def test_create_and_rename_project(client, app):
-    client.post("/manage/projects", data={"name": "Work", "color": "#4f46e5"})
+    client.post("/manage/projects", data={"name": "Work", "custom_color": "1", "color": "#4f46e5"})
     with app.app_context():
         p = Project.query.filter_by(name="Work").first()
         assert p is not None
         pid = p.id
 
-    client.post(f"/manage/projects/{pid}", data={"name": "Job", "color": "#ff0000"})
+    client.post(
+        f"/manage/projects/{pid}",
+        data={"name": "Job", "custom_color": "1", "color": "#ff0000"},
+    )
     with app.app_context():
         p = db.session.get(Project, pid)
         assert p.name == "Job" and p.color == "#ff0000"
+
+
+def _make_category(app, name="Kunden", color="#4f46e5"):
+    with app.app_context():
+        c = Category(name=name, color=color)
+        db.session.add(c)
+        db.session.commit()
+        return c.id
+
+
+def test_create_and_recolor_category(client, app):
+    client.post("/manage/categories", data={"name": "Kunden", "color": "#ff0000"})
+    with app.app_context():
+        c = Category.query.filter_by(name="Kunden").first()
+        assert c is not None and c.color == "#ff0000"
+        cid = c.id
+
+    client.post(f"/manage/categories/{cid}", data={"name": "Kunden", "color": "#00ff00"})
+    with app.app_context():
+        assert db.session.get(Category, cid).color == "#00ff00"
+
+
+def test_create_project_with_category(client, app):
+    cid = _make_category(app, "Kunden")
+    client.post("/manage/projects", data={"name": "Acme Corp", "category_id": str(cid)})
+    with app.app_context():
+        p = Project.query.filter_by(name="Acme Corp").first()
+        assert p.category_id == cid
+        assert p.category.name == "Kunden"
+
+
+def test_update_project_category(client, app):
+    kunden = _make_category(app, "Kunden")
+    intern = _make_category(app, "Intern")
+    client.post("/manage/projects", data={"name": "Internal Tools", "category_id": str(kunden)})
+    with app.app_context():
+        pid = Project.query.filter_by(name="Internal Tools").first().id
+
+    client.post(
+        f"/manage/projects/{pid}",
+        data={"name": "Internal Tools", "category_id": str(intern)},
+    )
+    with app.app_context():
+        assert db.session.get(Project, pid).category_id == intern
+
+    # clearing the field clears the category
+    client.post(f"/manage/projects/{pid}", data={"name": "Internal Tools", "category_id": ""})
+    with app.app_context():
+        assert db.session.get(Project, pid).category_id is None
+
+
+def test_project_inherits_category_color_unless_overridden(client, app):
+    cid = _make_category(app, "Kunden", color="#ff0000")
+    client.post("/manage/projects", data={"name": "Acme Corp", "category_id": str(cid)})
+    with app.app_context():
+        p = Project.query.filter_by(name="Acme Corp").first()
+        assert p.color is None
+        assert p.effective_color == "#ff0000"
+        pid = p.id
+
+    # explicit override wins over the category's color
+    client.post(
+        f"/manage/projects/{pid}",
+        data={
+            "name": "Acme Corp",
+            "category_id": str(cid),
+            "custom_color": "1",
+            "color": "#00ff00",
+        },
+    )
+    with app.app_context():
+        p = db.session.get(Project, pid)
+        assert p.color == "#00ff00"
+        assert p.effective_color == "#00ff00"
+
+    # unchecking "custom color" reverts to inheriting the category's color
+    client.post(f"/manage/projects/{pid}", data={"name": "Acme Corp", "category_id": str(cid)})
+    with app.app_context():
+        p = db.session.get(Project, pid)
+        assert p.color is None
+        assert p.effective_color == "#ff0000"
+
+
+def test_delete_category_uncategorizes_projects_without_touching_them(client, app):
+    cid = _make_category(app, "Kunden")
+    client.post("/manage/projects", data={"name": "Acme Corp", "category_id": str(cid)})
+    with app.app_context():
+        pid = Project.query.filter_by(name="Acme Corp").first().id
+
+    client.post(f"/manage/categories/{cid}/delete")
+    with app.app_context():
+        assert db.session.get(Category, cid) is None
+        p = db.session.get(Project, pid)
+        assert p is not None
+        assert p.category_id is None
+
+
+def test_manage_page_lists_categories(client, app):
+    _make_category(app, "Kunden")
+    _make_category(app, "Intern")
+    html = client.get("/manage/").data.decode()
+    assert "Categories" in html
+    assert "Kunden" in html and "Intern" in html
 
 
 def test_project_has_no_delete_route(client, app):

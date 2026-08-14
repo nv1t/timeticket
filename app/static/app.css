@@ -553,6 +553,9 @@ kbd {
 .catalog-edit { display: flex; align-items: center; gap: .5rem; flex: 1; min-width: 0; margin: 0; }
 .catalog-edit input[type=text] { flex: 1; min-width: 0; }
 .catalog-edit input[type=color], .catalog-add input[type=color] { width: 34px; height: 34px; padding: 2px; flex-shrink: 0; }
+.catalog-cat { flex: 0 0 110px !important; min-width: 0; }
+.catalog-color-toggle { flex-shrink: 0; display: flex; align-items: center; cursor: pointer; }
+.catalog-edit input[type=color]:disabled, .catalog-add input[type=color]:disabled { opacity: .5; cursor: not-allowed; }
 .catalog-count { font-size: .78rem; min-width: 1.5rem; text-align: right; flex-shrink: 0; }
 .catalog-row > .link { flex-shrink: 0; }
 .catalog-add { display: flex; align-items: center; gap: .5rem; }

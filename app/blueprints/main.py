@@ -17,6 +17,7 @@ from flask import (
 from ..extensions import db
 from ..models import (
     DEFAULT_SETTINGS,
+    Category,
     OfficeSession,
     PomodoroSession,
     Project,
@@ -195,6 +196,7 @@ def export_json():
         "version": 1,
         "exported_at": utcnow().isoformat() + "Z",
         "settings": all_settings(),
+        "categories": [c.to_dict() for c in Category.query.all()],
         "projects": [p.to_dict() for p in Project.query.all()],
         "tags": [t.to_dict() for t in Tag.query.all()],
         "tasks": [t.to_dict() for t in Task.query.all()],
@@ -246,6 +248,7 @@ def import_json():
     Task.query.delete()
     Tag.query.delete()
     Project.query.delete()
+    Category.query.delete()
     ProjectTemplate.query.delete()
     Setting.query.delete()
     db.session.commit()
@@ -258,8 +261,19 @@ def import_json():
     for k, v in (data.get("settings") or {}).items():
         set_setting(k, v)
 
+    for c in data.get("categories", []):
+        db.session.add(Category(id=c["id"], name=c["name"], color=c.get("color")))
+    db.session.flush()
+
     for p in data.get("projects", []):
-        db.session.add(Project(id=p["id"], name=p["name"], color=p.get("color")))
+        db.session.add(
+            Project(
+                id=p["id"],
+                name=p["name"],
+                color=p.get("color"),
+                category_id=p.get("category_id"),
+            )
+        )
     for t in data.get("tags", []):
         db.session.add(Tag(id=t["id"], name=t["name"], color=t.get("color")))
     db.session.flush()

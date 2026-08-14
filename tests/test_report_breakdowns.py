@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 
 from app.blueprints.reports import _gather
 from app.extensions import db
-from app.models import Project, Tag, Task, TimeEntry
+from app.models import Category, Project, Tag, Task, TimeEntry
 
 
 def _seed(app):
@@ -60,6 +60,51 @@ def test_untagged_time_bucketed(client, app):
         db.session.commit()
         tags = _rows(_gather("day")["tag_rows"])
     assert tags.get("Untagged") == 30 * 60
+
+
+def test_time_by_category_partitions_by_project_category(client, app):
+    with app.app_context():
+        kunden_cat = Category(name="Kunden")
+        intern_cat = Category(name="Intern")
+        db.session.add_all([kunden_cat, intern_cat])
+        db.session.flush()
+        kunden = Project(name="Acme Corp", category_id=kunden_cat.id)
+        intern = Project(name="Ops", category_id=intern_cat.id)
+        uncategorized = Project(name="Sandbox")
+        db.session.add_all([kunden, intern, uncategorized])
+        db.session.flush()
+        billable = Task(title="Billable work", project_id=kunden.id)
+        internal = Task(title="Internal work", project_id=intern.id)
+        loose = Task(title="No category", project_id=uncategorized.id)
+        db.session.add_all([billable, internal, loose])
+        db.session.flush()
+        base = datetime.combine(date.today(), datetime.min.time()).replace(hour=9)
+        db.session.add(
+            TimeEntry(task_id=billable.id, start_at=base, end_at=base + timedelta(hours=7))
+        )
+        db.session.add(
+            TimeEntry(task_id=internal.id, start_at=base, end_at=base + timedelta(hours=3))
+        )
+        db.session.add(
+            TimeEntry(task_id=loose.id, start_at=base, end_at=base + timedelta(hours=1))
+        )
+        db.session.commit()
+        categories = _rows(_gather("day")["category_rows"])
+    assert categories["Kunden"] == 7 * 3600
+    assert categories["Intern"] == 3 * 3600
+    assert categories["Uncategorized"] == 1 * 3600
+
+
+def test_taskless_time_falls_into_uncategorized(client, app):
+    with app.app_context():
+        t = Task(title="No project at all")
+        db.session.add(t)
+        db.session.flush()
+        base = datetime.combine(date.today(), datetime.min.time()).replace(hour=9)
+        db.session.add(TimeEntry(task_id=t.id, start_at=base, end_at=base + timedelta(minutes=20)))
+        db.session.commit()
+        categories = _rows(_gather("day")["category_rows"])
+    assert categories.get("Uncategorized") == 20 * 60
 
 
 def test_filter_by_tag_narrows_total(client, app):

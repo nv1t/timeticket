@@ -24,17 +24,52 @@ task_tags = db.Table(
 )
 
 
+class Category(db.Model):
+    """A grouping above individual projects, e.g. "Kunden"/"Intern"/
+    "Vertrieb" — lets reports roll time up by category (billable vs. internal
+    split) and gives every project in it a shared default color."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(60), nullable=False, unique=True)
+    color = db.Column(db.String(20), default="#4f46e5")
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "name": self.name, "color": self.color}
+
+
 class Project(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False, unique=True)
-    color = db.Column(db.String(20), default="#4f46e5")
+    # None -> inherit the category's color; set explicitly to override it.
+    color = db.Column(db.String(20))
+    category_id = db.Column(db.Integer, db.ForeignKey("category.id"))
     archived = db.Column(db.Boolean, default=False, index=True)
     created_at = db.Column(db.DateTime, default=utcnow)
 
+    category = db.relationship("Category", backref="projects")
     tasks = db.relationship("Task", back_populates="project")
 
+    DEFAULT_COLOR = "#4f46e5"
+
+    @property
+    def effective_color(self) -> str:
+        """The color actually shown for this project: its own override, else
+        its category's color, else a neutral default."""
+        if self.color:
+            return self.color
+        if self.category and self.category.color:
+            return self.category.color
+        return self.DEFAULT_COLOR
+
     def to_dict(self) -> dict:
-        return {"id": self.id, "name": self.name, "color": self.color, "archived": self.archived}
+        return {
+            "id": self.id,
+            "name": self.name,
+            "color": self.color,
+            "category_id": self.category_id,
+            "category": self.category.name if self.category else None,
+            "archived": self.archived,
+        }
 
 
 class Tag(db.Model):
