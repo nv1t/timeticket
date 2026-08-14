@@ -70,6 +70,10 @@ class Task(db.Model):
     # auto-starts at that moment instead of waiting to be started by hand.
     # Meetings also auto-stop after estimate_minutes.
     auto_start = db.Column(db.Boolean, default=False)
+    # Set when this task was created from an external calendar import (e.g.
+    # O365/Outlook .ics). Re-importing the same feed updates the matching
+    # task instead of creating a duplicate.
+    external_uid = db.Column(db.String(255), index=True)
 
     project_id = db.Column(db.Integer, db.ForeignKey("project.id"))
 
@@ -145,6 +149,7 @@ class Task(db.Model):
             "reminder_at": self.reminder_at.isoformat() if self.reminder_at else None,
             "kind": self.kind,
             "auto_start": self.auto_start,
+            "external_uid": self.external_uid,
             "project_id": self.project_id,
             "tag_ids": [t.id for t in self.tags],
             "created_at": self.created_at.isoformat() if self.created_at else None,

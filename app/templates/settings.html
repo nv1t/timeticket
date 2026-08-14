@@ -64,6 +64,25 @@
       </form>
       <p class="muted">Your database lives at <code>data/data.db</code> — back it up by copying that file.</p>
     </div>
+
+    <div class="card">
+      <h2>Calendar import</h2>
+      <p class="muted">
+        Import events from an O365/Outlook calendar as meetings. In Outlook:
+        Settings → Calendar → Shared calendars → Publish a calendar, then
+        paste its ICS link below — or export/download an <code>.ics</code>
+        file and upload it instead. Re-importing the same calendar updates
+        matching events instead of duplicating them.
+      </p>
+      <form method="post" action="{{ url_for('main.import_ics') }}" enctype="multipart/form-data" class="settings-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Calendar URL (ICS)
+          <input type="url" name="url" placeholder="https://outlook.office365.com/owa/calendar/.../calendar.ics"></label>
+        <label>…or upload a .ics file
+          <input type="file" name="file" accept="text/calendar,.ics"></label>
+        <button class="primary" type="submit">⬇ Import calendar</button>
+      </form>
+    </div>
   </aside>
 </div>
 {% endblock %}

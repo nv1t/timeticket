@@ -9,5 +9,6 @@ python-dotenv>=1.0
 Werkzeug>=3.0
 Markdown>=3.5
 nh3>=0.2
+icalendar>=5.0
 # Ships the IANA zone database so zoneinfo works on slim images that lack it.
 tzdata>=2024.1

@@ -16,6 +16,7 @@ dependencies = [
     "Werkzeug>=3.0",
     "Markdown>=3.5",
     "nh3>=0.2",
+    "icalendar>=5.0",
 ]
 
 [project.optional-dependencies]

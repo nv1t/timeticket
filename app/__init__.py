@@ -94,6 +94,7 @@ def _ensure_columns() -> None:
             "scheduled_time": "TIME",
             "recurrence_interval": "INTEGER DEFAULT 1",
             "recurrence_weekdays": "VARCHAR(20) DEFAULT ''",
+            "external_uid": "VARCHAR(255)",
         },
         "project": {"archived": "BOOLEAN DEFAULT 0"},
         "attachment": {"token": "VARCHAR(32)"},
@@ -111,6 +112,11 @@ def _ensure_columns() -> None:
             conn.exec_driver_sql(
                 "CREATE UNIQUE INDEX IF NOT EXISTS ix_attachment_token "
                 "ON attachment(token)"
+            )
+        if inspector.has_table("task"):
+            conn.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS ix_task_external_uid "
+                "ON task(external_uid)"
             )
 
 

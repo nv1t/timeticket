@@ -1,11 +1,14 @@
 """Landing pages, settings, and JSON data portability."""
 from __future__ import annotations
 
+import urllib.error
+import urllib.request
 from datetime import date, datetime, time
 
 from flask import (
     Blueprint,
     Response,
+    flash,
     json,
     jsonify,
     redirect,
@@ -327,3 +330,70 @@ def import_json():
         )
     db.session.commit()
     return redirect(url_for("main.index"))
+
+
+_ICS_MAX_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+@bp.post("/import-ics")
+def import_ics():
+    """Import events from a calendar .ics feed (e.g. O365/Outlook's "Publish
+    a calendar" URL, or a plain exported .ics file). Each event becomes a
+    kind=meeting task; re-importing the same feed updates the matching tasks
+    (by their external_uid) instead of duplicating them."""
+    from .. import ics_import
+
+    url = (request.form.get("url") or "").strip()
+    file = request.files.get("file")
+
+    if file and file.filename:
+        raw = file.read(_ICS_MAX_BYTES)
+    elif url:
+        if not url.lower().startswith(("http://", "https://")):
+            flash("Calendar URL must start with http:// or https://.", "error")
+            return redirect(url_for("main.settings_page"))
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "TimeTicket/1.0"})
+            with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310 (user-supplied URL, scheme-checked above)
+                raw = resp.read(_ICS_MAX_BYTES)
+        except (urllib.error.URLError, ValueError, OSError) as exc:
+            flash(f"Couldn't fetch that calendar URL: {exc}", "error")
+            return redirect(url_for("main.settings_page"))
+    else:
+        flash("Choose a .ics file or paste a calendar URL first.", "error")
+        return redirect(url_for("main.settings_page"))
+
+    try:
+        window_start, window_end = ics_import.default_window()
+        events = ics_import.parse_ics(raw, window_start, window_end)
+    except Exception as exc:
+        flash(f"Couldn't read that calendar: {exc}", "error")
+        return redirect(url_for("main.settings_page"))
+
+    existing = {
+        t.external_uid: t for t in Task.query.filter(Task.external_uid.isnot(None))
+    }
+    created = updated = 0
+    for ev in events:
+        task = existing.get(ev.uid)
+        if task is None:
+            task = Task(external_uid=ev.uid, kind="meeting")
+            db.session.add(task)
+            existing[ev.uid] = task
+            created += 1
+        else:
+            updated += 1
+        task.title = ev.title
+        task.scheduled_date = ev.start_date
+        task.scheduled_time = ev.start_time
+        task.estimate_minutes = ev.estimate_minutes
+    db.session.commit()
+
+    if created or updated:
+        flash(
+            f"Imported {created} new and updated {updated} existing calendar event(s).",
+            "success",
+        )
+    else:
+        flash("No events found in that calendar.", "error")
+    return redirect(url_for("main.settings_page"))
