@@ -76,3 +76,22 @@ def test_tick_stops_an_overrun_meeting(client, app):
         _tick()
         entry = TimeEntry.query.filter_by(task_id=tid).first()
         assert entry.end_at is not None
+
+
+def test_tick_leaves_a_meeting_running_when_auto_stop_is_off(client, app):
+    with app.app_context():
+        t = Task(title="Sync", kind="meeting", estimate_minutes=15, auto_stop_meeting=False)
+        db.session.add(t)
+        db.session.flush()
+        db.session.add(
+            TimeEntry(task_id=t.id, start_at=utcnow() - timedelta(minutes=20))
+        )
+        db.session.commit()
+        tid = t.id
+
+    from app.scheduler import _tick
+
+    with app.app_context():
+        _tick()
+        entry = TimeEntry.query.filter_by(task_id=tid).first()
+        assert entry.end_at is None

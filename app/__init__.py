@@ -106,6 +106,7 @@ def _ensure_columns() -> None:
             "recurrence_interval": "INTEGER DEFAULT 1",
             "recurrence_weekdays": "VARCHAR(20) DEFAULT ''",
             "last_auto_start_at": "DATETIME",
+            "auto_stop_meeting": "BOOLEAN DEFAULT 1",
         },
         "project": {"archived": "BOOLEAN DEFAULT 0", "category_id": "INTEGER"},
         "attachment": {"token": "VARCHAR(32)"},

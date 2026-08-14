@@ -135,6 +135,7 @@ def reminders_json():
                 "at": at.isoformat() + "Z",
                 "kind": t.kind or "task",
                 "auto_start": True,
+                "auto_stop_meeting": t.auto_stop_meeting,
                 "estimate_minutes": t.estimate_minutes,
             }
         )
@@ -299,6 +300,7 @@ def import_json():
             reminder_at=_parse_dt(t.get("reminder_at")),
             kind=t.get("kind", "task"),
             auto_start=t.get("auto_start", False),
+            auto_stop_meeting=t.get("auto_stop_meeting", True),
             project_id=t.get("project_id"),
             created_at=_parse_dt(t.get("created_at")),
             completed_at=_parse_dt(t.get("completed_at")),

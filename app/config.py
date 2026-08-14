@@ -21,6 +21,13 @@ class Config:
 
     # Cap on request size, which bounds attachment uploads (default 25 MB).
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "25")) * 1024 * 1024
+
+    # Flask-WTF's CSRF token defaults to expiring after 1 hour. This is a
+    # single-user, self-hosted app people leave open in a tab all day, so a
+    # stale token turned every click into a silent 400 until a manual reload.
+    # The token is still tied to SECRET_KEY/session, so this only drops the
+    # *time* limit, not the CSRF check itself.
+    WTF_CSRF_TIME_LIMIT = None
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,
         # Allow the gunicorn workers / live-timer polling to share the file.

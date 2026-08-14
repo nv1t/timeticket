@@ -59,3 +59,23 @@ def test_csrf_allows_post_with_header_token():
     token = re.search(r'window\.TT_CSRF = "([^"]+)"', html).group(1)
     r = client.post("/tasks/", data={"title": "with token"}, headers={"X-CSRFToken": token})
     assert r.status_code == 200
+
+
+def test_csrf_token_survives_a_long_lived_tab():
+    """Flask-WTF's default token expiry (1h) turned every click into a
+    silent 400 for anyone leaving the app open in a tab past that — the app
+    disables the time limit (WTF_CSRF_TIME_LIMIT = None) so the token stays
+    valid for as long as the session/SECRET_KEY do."""
+    import re
+    from unittest.mock import patch
+
+    import itsdangerous.timed as timed
+
+    client = create_app(CsrfConfig).test_client()
+    html = client.get("/").data.decode()
+    token = re.search(r'window\.TT_CSRF = "([^"]+)"', html).group(1)
+
+    real_time = timed.time.time()
+    with patch.object(timed.time, "time", return_value=real_time + 7200):  # +2h
+        r = client.post("/tasks/", data={"title": "still valid"}, headers={"X-CSRFToken": token})
+    assert r.status_code == 200

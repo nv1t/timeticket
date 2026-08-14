@@ -182,6 +182,24 @@ def test_create_task_with_kind_and_auto_start(client, app):
         assert t.scheduled_time.strftime("%H:%M") == "09:00"
 
 
+def test_meeting_auto_stop_defaults_on_and_can_be_turned_off(client, app):
+    client.post("/tasks/", data={"title": "Standup", "kind": "meeting"})
+    with app.app_context():
+        t = Task.query.filter_by(title="Standup").first()
+        assert t.auto_stop_meeting is True
+        tid = t.id
+
+    client.post(f"/tasks/{tid}", data={"title": "Standup", "auto_stop_meeting": "0"})
+    with app.app_context():
+        assert db.session.get(Task, tid).auto_stop_meeting is False
+
+    client.post(
+        f"/tasks/{tid}", data={"title": "Standup", "auto_stop_meeting": "1"}
+    )
+    with app.app_context():
+        assert db.session.get(Task, tid).auto_stop_meeting is True
+
+
 # -------------------------------------------------------------------- board
 
 def test_board_renders(client, app):

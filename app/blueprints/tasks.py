@@ -339,6 +339,11 @@ def create():
         reminder_at=_parse_dt_local(field("reminder_at")),
         kind=field("kind") or "task",
         auto_start="1" in request.form.getlist("auto_start"),
+        auto_stop_meeting=(
+            "1" in request.form.getlist("auto_stop_meeting")
+            if "auto_stop_meeting" in request.form
+            else True
+        ),
         project_id=project_id,
     )
 
@@ -413,6 +418,8 @@ def update(task_id: int):
         task.kind = request.form.get("kind") or "task"
     if "auto_start" in request.form:
         task.auto_start = "1" in request.form.getlist("auto_start")
+    if "auto_stop_meeting" in request.form:
+        task.auto_stop_meeting = "1" in request.form.getlist("auto_stop_meeting")
     if "tags" in request.form:
         _apply_tags(task, request.form.get("tags"))
     db.session.commit()

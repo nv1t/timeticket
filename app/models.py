@@ -103,8 +103,10 @@ class Task(db.Model):
     kind = db.Column(db.String(20), default="task")  # task | meeting
     # When set (with scheduled_date + scheduled_time both present), the tracker
     # auto-starts at that moment instead of waiting to be started by hand.
-    # Meetings also auto-stop after estimate_minutes.
     auto_start = db.Column(db.Boolean, default=False)
+    # Meetings only: auto-stop the tracker once estimate_minutes has elapsed,
+    # rather than running until stopped by hand.
+    auto_stop_meeting = db.Column(db.Boolean, default=True)
     # The scheduled instant (naive UTC) the background scheduler last fired
     # auto-start for — prevents re-firing on every poll tick and, combined
     # with an atomic claim UPDATE, de-dupes across multiple worker processes.
@@ -184,6 +186,7 @@ class Task(db.Model):
             "reminder_at": self.reminder_at.isoformat() if self.reminder_at else None,
             "kind": self.kind,
             "auto_start": self.auto_start,
+            "auto_stop_meeting": self.auto_stop_meeting,
             "project_id": self.project_id,
             "tag_ids": [t.id for t in self.tags],
             "created_at": self.created_at.isoformat() if self.created_at else None,

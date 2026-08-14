@@ -803,7 +803,7 @@
   function autoStartTracker(r) {
     if (!window.htmx) return;
     window.htmx.ajax("POST", "/timers/start/" + r.id, { target: "body", swap: "none" });
-    if (r.kind === "meeting") autoStopMeeting(r.id, r.estimate_minutes);
+    if (r.kind === "meeting" && r.auto_stop_meeting) autoStopMeeting(r.id, r.estimate_minutes);
   }
 
   function fireReminder(r) {
@@ -1055,10 +1055,15 @@
   // that'd fight a deliberate choice the user just made.
   document.body.addEventListener("change", function (e) {
     var input = e.target.matches && e.target.matches('input[name="kind"]') ? e.target : null;
-    if (!input || input.value !== "meeting") return;
+    if (!input) return;
     var form = input.closest("form");
-    var cb = form && form.querySelector('input[name="auto_start"][type="checkbox"]');
-    if (cb && !cb.checked) cb.checked = true;
+    if (input.value === "meeting") {
+      var cb = form && form.querySelector('input[name="auto_start"][type="checkbox"]');
+      if (cb && !cb.checked) cb.checked = true;
+    }
+    // Auto-stop only makes sense for meetings — show/hide with the kind.
+    var row = form && form.querySelector("[data-auto-stop-row]");
+    if (row) row.classList.toggle("hidden", input.value !== "meeting");
   });
 
   // ---- task/edit form: show "Every N <unit>" + weekday chips only for

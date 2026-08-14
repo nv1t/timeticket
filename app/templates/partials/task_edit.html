@@ -121,6 +121,17 @@
           <span class="toggle-track"></span>
         </label>
       </div>
+      <div class="auto-start-row {{ '' if task.kind == 'meeting' else 'hidden' }}" data-auto-stop-row>
+        <div class="auto-start-info">
+          <span class="auto-start-label">⏹️ Auto-stop when time's up</span>
+          <span class="auto-start-hint">Stops the tracker after the estimate above; turn off to keep it running until you stop it by hand</span>
+        </div>
+        <label class="toggle">
+          <input type="hidden" name="auto_stop_meeting" value="0">
+          <input type="checkbox" name="auto_stop_meeting" value="1" {{ 'checked' if task.auto_stop_meeting != False }}>
+          <span class="toggle-track"></span>
+        </label>
+      </div>
     </div>
   </details>
 

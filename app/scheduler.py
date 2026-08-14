@@ -69,7 +69,13 @@ def _tick() -> None:
     # setTimeout set at auto-start time, which needs the same tab-independent
     # backstop.
     entry = TimeEntry.query.filter(TimeEntry.end_at.is_(None)).first()
-    if entry and entry.task and entry.task.kind == "meeting" and entry.task.estimate_minutes:
+    if (
+        entry
+        and entry.task
+        and entry.task.kind == "meeting"
+        and entry.task.auto_stop_meeting
+        and entry.task.estimate_minutes
+    ):
         if now - entry.start_at >= timedelta(minutes=entry.task.estimate_minutes):
             entry.end_at = now
             db.session.commit()
