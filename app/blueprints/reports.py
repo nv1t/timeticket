@@ -11,6 +11,7 @@ from flask import Blueprint, Response, abort, make_response, render_template, re
 from ..extensions import db
 from ..localtime import to_local, to_utc_naive
 from ..models import (
+    DayOff,
     OfficeSession,
     PomodoroSession,
     Project,
@@ -158,6 +159,10 @@ def _gather(
             )
             row["secs"] += secs
 
+    # Days off (holiday / sick / child sick) in range — excluded from the quota.
+    days_off = DayOff.query.filter(DayOff.day >= start, DayOff.day <= end).order_by(DayOff.day).all()
+    day_off_by_date = {d.day: d for d in days_off}
+
     # A complete day-by-day series (zeros included) for the column chart.
     day_series = []
     cursor = start
@@ -171,6 +176,7 @@ def _gather(
                 "secs": by_day_secs.get(cursor, 0),
                 "is_today": cursor == today,
                 "is_weekend": cursor.weekday() >= 5,
+                "day_off": day_off_by_date.get(cursor),
             }
         )
         cursor += timedelta(days=1)
@@ -301,12 +307,35 @@ def _gather(
         max([max(d["secs"], d["office_secs"]) for d in day_series] + [target_secs])
         or 1
     )
+    # Work quota: the daily target is expected on every weekday that isn't a
+    # day off. ``quota_total`` covers the whole range; the balance only counts
+    # days up to today, so a half-finished week isn't shown as a deficit.
+    # Office (presence) time is what's measured against it — including any
+    # time worked on a weekend or a day off, which simply adds to the balance.
+    quota_days = quota_days_to_date = 0
+    for d in day_series:
+        d["expected"] = d["date"].weekday() < 5 and d["day_off"] is None
+        if d["expected"]:
+            quota_days += 1
+            if d["date"] <= today:
+                quota_days_to_date += 1
+    quota_total = quota_days * target_secs
+    quota_to_date = quota_days_to_date * target_secs
+    office_to_date = sum(v for k, v in office_secs_by_day.items() if k <= today)
+    quota_balance = office_to_date - quota_to_date
+    days_off_counts = {k: 0 for k in DayOff.KINDS}
+    for d in days_off:
+        days_off_counts[d.kind] = days_off_counts.get(d.kind, 0) + 1
+
     # Average office presence over active *weekdays*. Saturday/Sunday are
     # ignored as divisor days by default, but any office time tracked on a
     # weekend still counts toward ``office_total`` and so gets spread across the
     # weekdays you were in (mirrors ``daily_avg``, minus the weekend days).
+    # Days off are left out of the divisor the same way.
     office_active_days = sum(
-        1 for d, v in office_secs_by_day.items() if v > 0 and d.weekday() < 5
+        1
+        for d, v in office_secs_by_day.items()
+        if v > 0 and d.weekday() < 5 and d not in day_off_by_date
     )
     office_daily_avg = (office_total // office_active_days) if office_active_days else 0
 
@@ -379,6 +408,13 @@ def _gather(
         "office_daily_avg": office_daily_avg,
         "office_active_days": office_active_days,
         "target_secs": target_secs,
+        "quota_total": quota_total,
+        "quota_days": quota_days,
+        "quota_to_date": quota_to_date,
+        "quota_balance": quota_balance,
+        "days_off": days_off,
+        "days_off_counts": days_off_counts,
+        "day_off_kinds": DayOff.KINDS,
         "utilization": utilization,
         "office_log": office_log,
         "worklog": worklog,
@@ -484,6 +520,47 @@ def delete_office_session(session_id: int):
         db.session.delete(session)
         db.session.commit()
     return _office_response()
+
+
+# ------------------------------------------- days off (holiday / sick days)
+
+@bp.post("/days-off")
+def add_day_off():
+    """Mark a day (or a from–to span) as a holiday / sick / child-sick day.
+
+    Spans skip weekends, since those aren't counted in the quota anyway. A day
+    that is already marked gets its kind and note updated instead."""
+    first = _parse_iso(request.form.get("day_from"))
+    last = _parse_iso(request.form.get("day_to")) or first
+    kind = request.form.get("kind", "holiday")
+    if kind not in DayOff.KINDS:
+        kind = "holiday"
+    note = (request.form.get("note") or "").strip()[:200]
+    if first:
+        if last < first:
+            first, last = last, first
+        if (last - first).days > 366:
+            abort(400)
+        cursor = first
+        while cursor <= last:
+            if cursor.weekday() < 5 or first == last:
+                row = DayOff.query.filter_by(day=cursor).first()
+                if row is None:
+                    db.session.add(DayOff(day=cursor, kind=kind, note=note))
+                else:
+                    row.kind, row.note = kind, note
+            cursor += timedelta(days=1)
+        db.session.commit()
+    return render_template("partials/report_content.html", **_content_data())
+
+
+@bp.post("/days-off/<int:day_off_id>/delete")
+def delete_day_off(day_off_id: int):
+    row = db.session.get(DayOff, day_off_id)
+    if row:
+        db.session.delete(row)
+        db.session.commit()
+    return render_template("partials/report_content.html", **_content_data())
 
 
 @bp.get("/export.csv")

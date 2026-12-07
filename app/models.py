@@ -267,6 +267,36 @@ class OfficeSession(db.Model):
         }
 
 
+class DayOff(db.Model):
+    """A whole day away from work — holiday, sick, or child sick.
+
+    Days off are excluded from the work quota: the daily target isn't expected
+    on them, so they neither count against nor toward the balance."""
+
+    KINDS = {
+        "holiday": "Holiday",
+        "sick": "Sick",
+        "child_sick": "Child sick",
+    }
+
+    id = db.Column(db.Integer, primary_key=True)
+    day = db.Column(db.Date, nullable=False, unique=True, index=True)
+    kind = db.Column(db.String(20), nullable=False, default="holiday")
+    note = db.Column(db.String(200), default="")
+
+    @property
+    def label(self) -> str:
+        return self.KINDS.get(self.kind, self.kind)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "day": self.day.isoformat() if self.day else None,
+            "kind": self.kind,
+            "note": self.note,
+        }
+
+
 class Attachment(db.Model):
     """A file attached to a task. The bytes live on disk under DATA_DIR;
     only metadata is stored here."""

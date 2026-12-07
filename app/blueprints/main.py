@@ -18,6 +18,7 @@ from ..extensions import db
 from ..models import (
     DEFAULT_SETTINGS,
     Category,
+    DayOff,
     OfficeSession,
     PomodoroSession,
     Project,
@@ -204,6 +205,7 @@ def export_json():
         "time_entries": [e.to_dict() for e in TimeEntry.query.all()],
         "pomodoro_sessions": [s.to_dict() for s in PomodoroSession.query.all()],
         "office_sessions": [s.to_dict() for s in OfficeSession.query.all()],
+        "days_off": [d.to_dict() for d in DayOff.query.all()],
         "templates": [t.to_dict() for t in ProjectTemplate.query.all()],
     }
     body = json.dumps(payload, indent=2)
@@ -243,6 +245,7 @@ def import_json():
 
     # Wipe-and-replace import (full restore semantics).
     OfficeSession.query.delete()
+    DayOff.query.delete()
     PomodoroSession.query.delete()
     TimeEntry.query.delete()
     db.session.execute(db.text("DELETE FROM task_tags"))
@@ -339,6 +342,15 @@ def import_json():
                 start_at=_parse_dt(s.get("start_at")),
                 end_at=_parse_dt(s.get("end_at")),
                 note=s.get("note", ""),
+            )
+        )
+    for d in data.get("days_off", []):
+        db.session.add(
+            DayOff(
+                id=d.get("id"),
+                day=_parse_date(d["day"]),
+                kind=d.get("kind", "holiday"),
+                note=d.get("note", ""),
             )
         )
     db.session.commit()

@@ -86,6 +86,16 @@
     <span class="kpi-icon" style="background:#e0e7ff">🕑</span>
     <div><div class="kpi-value">{{ office_daily_avg | fmt_duration }}</div><div class="kpi-label">Office daily avg ({{ office_active_days }} weekday{{ 's' if office_active_days != 1 }})</div></div>
   </div>
+  {% if target_secs %}
+  <div class="kpi" title="Daily target × {{ quota_days }} workday{{ 's' if quota_days != 1 }} (weekends and days off excluded)">
+    <span class="kpi-icon" style="background:#fef3c7">🎯</span>
+    <div><div class="kpi-value">{{ quota_total | fmt_duration }}</div><div class="kpi-label">Work quota ({{ quota_days }} workday{{ 's' if quota_days != 1 }}{% if days_off %}, {{ days_off | length }} off{% endif %})</div></div>
+  </div>
+  <div class="kpi" title="Office time up to today minus the quota due up to today ({{ quota_to_date | fmt_duration }})">
+    <span class="kpi-icon" style="background:{{ '#dcfce7' if quota_balance >= 0 else '#fee2e2' }}">⚖️</span>
+    <div><div class="kpi-value quota-balance {{ 'neg' if quota_balance < 0 else 'pos' }}">{{ '+' if quota_balance >= 0 else '−' }}{{ (quota_balance | abs) | fmt_duration }}</div><div class="kpi-label">Balance to date</div></div>
+  </div>
+  {% endif %}
 </div>
 
 <div class="kpis-secondary">
@@ -104,12 +114,13 @@
       <span><i class="swatch swatch-tracked"></i>Tracked</span>
       {% if office_daily_avg %}<span><i class="swatch swatch-avg"></i>Office avg</span>{% endif %}
       {% if target_secs %}<span><i class="swatch swatch-target"></i>Daily target</span>{% endif %}
+      {% if days_off %}<span><i class="swatch swatch-dayoff"></i>Day off</span>{% endif %}
     </div>
   </div>
   <div class="col-chart" style="--cols: {{ day_series | length }}">
     {% for d in day_series %}
-    <div class="col-item {{ 'weekend' if d.is_weekend }}">
-      <div class="col-track">
+    <div class="col-item {{ 'weekend' if d.is_weekend }} {{ 'day-off kind-' ~ d.day_off.kind if d.day_off }}">
+      <div class="col-track" {% if d.day_off %}title="{{ d.date.strftime('%a %b %-d') }} · {{ d.day_off.label }}{% if d.day_off.note %} — {{ d.day_off.note }}{% endif %}"{% endif %}>
         <div class="col-office {{ 'has-data' if d.office_secs }}"
              style="height: {{ (d.office_secs / max_day * 100) | round(1) }}%"
              title="{{ d.date.strftime('%a %b %-d') }} · office: {{ d.office_secs | fmt_duration }}"></div>
@@ -120,12 +131,13 @@
         <div class="col-avg" style="bottom: {{ (office_daily_avg / max_day * 100) | round(1) }}%"
              title="Office daily avg (weekdays): {{ office_daily_avg | fmt_duration }}"></div>
         {% endif %}
-        {% if target_secs %}
+        {% if target_secs and not d.day_off %}
         <div class="col-target" style="bottom: {{ (target_secs / max_day * 100) | round(1) }}%"
              title="Daily work target: {{ target_secs | fmt_duration }}"></div>
         {% endif %}
       </div>
       <div class="col-label {{ 'today' if d.is_today }}">{{ d.label }}</div>
+      {% if d.day_off %}<div class="col-dayoff-tag" title="{{ d.day_off.label }}">{{ {'holiday': '🌴', 'sick': '🤒', 'child_sick': '🧸'}.get(d.day_off.kind, '•') }}</div>{% endif %}
     </div>
     {% endfor %}
   </div>
@@ -180,6 +192,65 @@
   </div>
   {% else %}
   <p class="muted empty-hint">No time entries in this range.</p>
+  {% endif %}
+</div>
+
+<div class="card" id="days-off">
+  <div class="tl-day-head" style="border:0;padding-top:0">
+    <h3 style="margin:0">Days off — holidays &amp; sick days</h3>
+    <span class="muted">
+      {% for k, lbl in day_off_kinds.items() if days_off_counts[k] %}{{ lbl }}: {{ days_off_counts[k] }}{{ ' · ' if not loop.last }}{% else %}none in range{% endfor %}
+    </span>
+  </div>
+  <p class="muted empty-hint" style="margin-top:-.4rem">Days off don't count toward your work quota. A from–to span skips weekends.</p>
+
+  <details class="tl-entry-wrap office-add">
+    <summary class="tl-entry"><span class="tl-title">＋ Add day(s) off</span></summary>
+    <form class="tl-edit" hx-post="{{ url_for('reports.add_day_off') }}"
+          hx-target="#report-content" hx-swap="outerHTML">
+      <input type="hidden" name="period" value="{{ period }}">
+      <input type="hidden" name="offset" value="{{ offset }}">
+      <input type="hidden" name="from" value="{{ start.isoformat() if period == 'custom' else '' }}">
+      <input type="hidden" name="to" value="{{ end.isoformat() if period == 'custom' else '' }}">
+      {% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}
+      {% if tag_id %}<input type="hidden" name="tag_id" value="{{ tag_id }}">{% endif %}
+      <label>From<input type="date" name="day_from" required></label>
+      <label>To<input type="date" name="day_to" title="optional — leave empty for a single day"></label>
+      <label>Kind
+        <select name="kind">
+          {% for k, lbl in day_off_kinds.items() %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="tl-edit-note">Note<input type="text" name="note" maxlength="200" placeholder="optional note"></label>
+      <div class="tl-edit-actions"><button class="primary" type="submit">Add</button></div>
+    </form>
+  </details>
+
+  {% if days_off %}
+  <div class="timeline">
+    {% for d in days_off %}
+    <div class="tl-entry">
+      <span class="tl-time tl-time-date">{{ d.day.strftime('%a %b %-d') }}</span>
+      <span class="tl-dot dayoff-dot kind-{{ d.kind }}"></span>
+      <span class="tl-body">
+        <span class="tl-title">{{ d.label }}</span>
+        {% if d.note %}<span class="muted tl-proj">— {{ d.note }}</span>{% endif %}
+      </span>
+      <form class="inline" hx-post="{{ url_for('reports.delete_day_off', day_off_id=d.id) }}"
+            hx-target="#report-content" hx-swap="outerHTML">
+        <input type="hidden" name="period" value="{{ period }}">
+        <input type="hidden" name="offset" value="{{ offset }}">
+        <input type="hidden" name="from" value="{{ start.isoformat() if period == 'custom' else '' }}">
+        <input type="hidden" name="to" value="{{ end.isoformat() if period == 'custom' else '' }}">
+        {% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}
+        {% if tag_id %}<input type="hidden" name="tag_id" value="{{ tag_id }}">{% endif %}
+        <button class="link danger-link" type="submit" title="Remove this day off">✕</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted empty-hint">No days off in this range.</p>
   {% endif %}
 </div>
 
