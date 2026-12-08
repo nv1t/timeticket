@@ -1,0 +1,9 @@
+-r ../requirements.txt
+pywebview>=5.0
+waitress>=3.0
+pyinstaller>=6.0
+
+# GTK backend for pywebview on Linux. Requires system packages
+# (libgtk-3, libwebkit2gtk) — see desktop/README.md.
+PyGObject>=3.42; sys_platform == "linux"
+pycairo>=1.20; sys_platform == "linux"

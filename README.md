@@ -49,6 +49,33 @@ generates a `.env` with a random `SECRET_KEY` on first run, and waits for the ap
 
 ---
 
+## Desktop app (Windows & Linux)
+
+For sharing with someone who doesn't want to run Docker, TimeTicket can also be packaged as a
+single native binary — a background Flask server plus a native window (no browser tab, no
+terminal). See **[desktop/README.md](desktop/README.md)** for details; short version:
+
+- **Just want the binary?** Grab it from the latest run of the *Build desktop app* GitHub Actions
+  workflow (or push a `desktop-v*` tag to trigger one) — `TimeTicket.exe` for Windows,
+  `TimeTicket` for Linux.
+- **Build it yourself:**
+  ```bash
+  pip install -r desktop/requirements.txt
+  pyinstaller desktop/timeticket.spec
+  ```
+  (Linux needs `libgtk-3-dev libwebkit2gtk-4.1-dev` installed first; PyInstaller doesn't
+  cross-compile, so build on the OS you're targeting.)
+
+Data is stored per-user, no Docker/database setup needed:
+
+| OS      | Data directory                                                    |
+|---------|---------------------------------------------------------------------|
+| Windows | `%LOCALAPPDATA%\TimeTicket`                                          |
+| Linux   | `$XDG_DATA_HOME/TimeTicket` (usually `~/.local/share/TimeTicket`)   |
+| macOS   | `~/Library/Application Support/TimeTicket`                          |
+
+---
+
 ## Configuration
 
 All config is via environment variables (see `.env.example`):

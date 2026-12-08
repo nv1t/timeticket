@@ -1,0 +1,43 @@
+name: Build desktop app
+
+on:
+  workflow_dispatch: {}
+  push:
+    tags:
+      - "desktop-v*"
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: TimeTicket-windows
+            binary: dist/TimeTicket.exe
+          - os: ubuntu-latest
+            artifact: TimeTicket-linux
+            binary: dist/TimeTicket
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install GTK/WebKit runtime (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev gir1.2-webkit2-4.1
+
+      - name: Install dependencies
+        run: pip install -r desktop/requirements.txt
+
+      - name: Build with PyInstaller
+        run: pyinstaller desktop/timeticket.spec
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.binary }}
